@@ -10,7 +10,7 @@ const { BrowserWindow, ipcMain, nativeImage } = require('electron');
 const { APP_ORIGIN, isTrustedFrame } = require('./security');
 const { BROWSER_IMAGE } = require('./metadata');
 
-const MAX_THUMB_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 96 * 1024 * 1024;
 const JOB_TIMEOUT_MS = 20000;
 const MAX_DECODE_PIXELS = 120e6;
 
@@ -28,8 +28,10 @@ class SandboxedDecoder {
       const job = this.jobs.get(jobId);
       if (!job) return;
       const buf = bytes instanceof Uint8Array ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
-      // Accept only a plausible JPEG of sane size.
-      if (!buf || buf.length < 100 || buf.length > MAX_THUMB_BYTES || buf[0] !== 0xff || buf[1] !== 0xd8) return this.finish(jobId, null);
+      // Accept only a plausible JPEG/PNG of sane size.
+      const isJpeg = buf && buf[0] === 0xff && buf[1] === 0xd8;
+      const isPng = buf && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47;
+      if (!buf || buf.length < 100 || buf.length > MAX_IMAGE_BYTES || !(isJpeg || isPng)) return this.finish(jobId, null);
       this.finish(jobId, buf);
     });
     ipcMain.on('thumb:failed', (e, jobId) => {
@@ -72,7 +74,7 @@ class SandboxedDecoder {
     return this.ready;
   }
 
-  async decode(id, size) {
+  async decode(id, size, format = 'jpeg') {
     await this.start();
     const win = this.win;
     if (!win || win.isDestroyed()) return null;
@@ -85,7 +87,7 @@ class SandboxedDecoder {
         if (this.win === win) this.win = null;
       }, JOB_TIMEOUT_MS);
       this.jobs.set(jobId, { resolve, timer });
-      win.webContents.send('thumb:job', { jobId, id, size });
+      win.webContents.send('thumb:job', { jobId, id, size, format });
     });
   }
 
@@ -208,6 +210,26 @@ class Thumbs {
     await fs.promises.rm(this.dir, { recursive: true, force: true });
     await fs.promises.mkdir(this.dir, { recursive: true });
     this.failed.clear();
+  }
+
+  /** A large PNG/JPEG rendering of a photo for the clipboard, made in the sandbox (or by Windows). */
+  async render(id, size = 4096) {
+    const it = this.db.itemPath(id);
+    if (!it || it.kind !== 'photo') return null;
+    const tooBig = it.width && it.height && it.width * it.height > MAX_DECODE_PIXELS;
+    if (BROWSER_IMAGE.has(it.ext) && !tooBig) {
+      const png = await this.decoder.decode(id, size, 'png');
+      if (png) return png;
+    }
+    if (process.platform === 'win32' && typeof nativeImage.createThumbnailFromPath === 'function') {
+      try {
+        const img = await nativeImage.createThumbnailFromPath(it.path, { width: size, height: size });
+        if (img && !img.isEmpty()) return img.toPNG();
+      } catch {
+        /* no OS thumbnailer for this file */
+      }
+    }
+    return null;
   }
 
   stop() {

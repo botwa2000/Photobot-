@@ -1,5 +1,6 @@
 // Full-window viewer: photo/video, zoom & pan, filmstrip, details, tags and people.
 import { icon } from './icons.js';
+import { showEditMenu, copyOne, printItems } from './menu.js';
 import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast } from './util.js';
 
 export class Viewer {
@@ -94,6 +95,9 @@ export class Viewer {
           <button class="v-btn ${fav ? 'faved' : ''}" data-a="fav" aria-pressed="${fav}" title="Favorite (F)" aria-label="Favorite">${icon('heart', 20)}</button>
           ${it.kind === 'photo' ? `<button class="v-btn" data-a="rotate" title="Rotate (R)" aria-label="Rotate">${icon('rotate', 20)}</button>` : ''}
           <button class="v-btn" data-a="slideshow" aria-pressed="${!!this.slideshow}" title="Slideshow (S)" aria-label="Slideshow">${icon(this.slideshow ? 'pause' : 'slideshow', 20)}</button>
+          ${it.kind === 'photo' ? `<button class="v-btn" data-a="print" title="Print (Ctrl+P)" aria-label="Print">${icon('print', 20)}</button>` : ''}
+          <button class="v-btn" data-a="copy" title="Copy (Ctrl+C)" aria-label="Copy">${icon('copy', 20)}</button>
+          <button class="v-btn" data-a="edit" title="Edit with…" aria-haspopup="menu">${icon('pencil', 18)}Edit${icon('chevron', 14)}</button>
           <button class="v-btn" data-a="folder" title="Show in folder" aria-label="Show in folder">${icon('folder', 20)}</button>
           <button class="v-btn" data-a="external" title="Open with default app" aria-label="Open with default app">${icon('external', 20)}</button>
           <button class="v-btn" data-a="delete" title="Delete (Del)" aria-label="Delete">${icon('trash', 20)}</button>
@@ -363,6 +367,9 @@ export class Viewer {
         return this.render();
       case 'folder': return api.showInFolder(it.id);
       case 'external': return api.openExternal(it.id);
+      case 'print': return it.kind === 'photo' && printItems([it.id]);
+      case 'copy': return copyOne(it);
+      case 'edit': return showEditMenu(this.root.querySelector('[data-a="edit"]'), it, { dark: true });
       case 'delete': {
         const r = await api.trash([it.id]);
         if (r.deleted) {
@@ -399,7 +406,11 @@ export class Viewer {
       Escape: 'close', ArrowLeft: 'prev', ArrowRight: 'next', f: 'fav', F: 'fav', r: 'rotate', R: 'rotate', i: 'info', I: 'info',
       s: 'slideshow', S: 'slideshow', Delete: 'delete', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout',
     };
-    if (e.key === '0') {
+    if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) {
+      this.action('copy');
+    } else if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) {
+      this.action('print');
+    } else if (e.key === '0') {
       this.setZoom(1);
     } else if (e.key === ' ' && this.it?.kind === 'video') {
       const v = $('#v-media', this.root);

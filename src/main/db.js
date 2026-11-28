@@ -243,6 +243,10 @@ class PhotoDb {
     this.st('UPDATE items SET fav = ? WHERE id = ?').run(fav ? 1 : 0, id);
   }
 
+  rotateBy(id, delta) {
+    this.st('UPDATE items SET rotation = ((rotation + ?) % 360 + 360) % 360 WHERE id = ?').run(delta, id);
+  }
+
   setRotation(id, rotation) {
     this.st('UPDATE items SET rotation = ? WHERE id = ?').run(((rotation % 360) + 360) % 360, id);
   }

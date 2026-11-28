@@ -27,7 +27,7 @@
     canvas.getContext('2d').drawImage(bmp, 0, 0);
     bmp.close();
     img.src = '';
-    const blob = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.84 });
+    const blob = await canvas.convertToBlob(job.format === 'png' ? { type: 'image/png' } : { type: 'image/jpeg', quality: 0.84 });
     return new Uint8Array(await blob.arrayBuffer());
   }
 

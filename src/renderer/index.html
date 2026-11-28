@@ -74,7 +74,9 @@
           <div class="vlist" id="vlist"></div>
           <div class="empty" id="empty" hidden></div>
         </div>
+        <div class="datebar" id="datebar" hidden></div>
         <div class="scrub" id="scrub" aria-label="Jump to year"></div>
+        <div class="timeline" id="timeline" hidden></div>
       </section>
 
       <section class="view page" id="view-page" hidden></section>
@@ -85,8 +87,12 @@
     <div class="selbar" id="selbar" hidden>
       <strong id="sel-count"></strong>
       <button class="btn-ghost" id="sel-fav"><span data-icon="heart"></span>Favorite</button>
+      <button class="btn-ghost" id="sel-rotate" title="Rotate 90° clockwise (stored in Photobot; files are not changed)"><span data-icon="rotate"></span>Rotate</button>
       <button class="btn-ghost" id="sel-tag"><span data-icon="tag"></span>Add tag</button>
       <button class="btn-ghost" id="sel-person"><span data-icon="person"></span>Add person</button>
+      <button class="btn-ghost" id="sel-print"><span data-icon="print"></span>Print</button>
+      <button class="btn-ghost" id="sel-copy" title="Copy the picture"><span data-icon="copy"></span>Copy</button>
+      <button class="btn-ghost" id="sel-edit" aria-haspopup="menu"><span data-icon="pencil"></span>Edit<span data-icon="chevron"></span></button>
       <button class="btn-ghost" id="sel-delete"><span data-icon="trash"></span>Delete</button>
       <button class="btn-ghost" id="sel-clear" aria-label="Clear selection"><span data-icon="x"></span></button>
     </div>

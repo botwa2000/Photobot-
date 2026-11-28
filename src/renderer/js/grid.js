@@ -309,6 +309,54 @@ export class Grid {
     if (top < st || top + row.h > st + h) this.scroller.scrollTop = top - h / 3;
   }
 
+  /** Item shown at a given content offset (px from the top of the list). */
+  itemAtY(y) {
+    if (!this.rows.length) return null;
+    let a = 0;
+    let b = this.rows.length - 1;
+    while (a < b) {
+      const m = (a + b + 1) >> 1;
+      if (this.rows[m].y <= y) a = m;
+      else b = m - 1;
+    }
+    return this.items[this.rows[a].start] || null;
+  }
+
+  /** First appearance of each month: [{ key: 'YYYY-MM', y }] (for timeline ticks). */
+  monthMarks() {
+    const marks = [];
+    let last = '';
+    for (const r of this.rows) {
+      const it = this.items[r.start];
+      if (!it) continue;
+      const key = it.taken.slice(0, 7);
+      if (key !== last) {
+        marks.push({ key, y: r.y });
+        last = key;
+      }
+    }
+    return marks;
+  }
+
+  /** Scrolls so the first item taken on `day` (or the next older one) is at the top. */
+  scrollToDay(day) {
+    const i = this.items.findIndex((it) => it.taken.slice(0, 10) <= day);
+    if (i < 0) return;
+    const head = this.group !== 'all' ? this.rows.find((r) => r.type === 'head' && i >= r.start && i < r.end) : null;
+    const row = head && head.start === i ? head : this.rows.find((r) => r.type !== 'head' && i >= r.start && i < r.end);
+    if (row) this.scroller.scrollTop = this.host.offsetTop + row.y;
+  }
+
+  scrollToContentY(y) {
+    this.scroller.scrollTop = this.host.offsetTop + y;
+  }
+
+  /** Item at the top of the viewport. */
+  currentItem() {
+    // Look a little below the top edge so a header that's just scrolled away doesn't count.
+    return this.itemAtY(Math.max(0, this.scroller.scrollTop - this.host.offsetTop + 24));
+  }
+
   /** Year of the row at the top of the viewport (for the scrubber highlight). */
   currentYear() {
     const top = this.scroller.scrollTop - this.host.offsetTop;

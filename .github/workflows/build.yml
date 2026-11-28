@@ -52,6 +52,10 @@ jobs:
         timeout-minutes: 10
         run: node test/e2e.js --shots
 
+      - name: Feature tests (rotate, print, copy, edit-with, timeline, recognition)
+        timeout-minutes: 10
+        run: node test/features-e2e.js --shots
+
       - name: Security tests (hostile files, XSS, IPC, navigation, network, permissions)
         timeout-minutes: 10
         run: node test/security-e2e.js --shots

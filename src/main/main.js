@@ -8,6 +8,7 @@ const { Scanner } = require('./scanner');
 const { Thumbs, MAX_DECODE_PIXELS } = require('./thumbs');
 const { BROWSER_IMAGE, BROWSER_VIDEO, kindOf } = require('./metadata');
 const sec = require('./security');
+const actions = require('./actions');
 
 const { v } = sec;
 
@@ -273,6 +274,24 @@ function registerIpc() {
     db.tx(() => list.forEach((id) => db.setFavorite(id, on)));
   });
   handle('item:rotate', (id, rotation) => db.setRotation(v.id(id), v.rotation(rotation)));
+  handle('items:rotateBy', (ids, delta) => {
+    const list = v.ids(ids);
+    const d = v.oneOf(delta, [90, -90, 180]);
+    db.tx(() => list.forEach((id) => db.rotateBy(id, d)));
+  });
+  handle('items:print', (ids) => {
+    const list = v.ids(ids, 200).map((id) => {
+      const it = db.itemPath(id);
+      if (!it) return null;
+      const big = it.width && it.height && it.width * it.height > MAX_DECODE_PIXELS;
+      const rot = db.item(id)?.rotation || 0;
+      return { ...it, rotation: rot, native: it.kind === 'photo' && BROWSER_IMAGE.has(it.ext) && !big };
+    });
+    return actions.printItems(list, win);
+  });
+  handle('item:copy', (id) => actions.copyItem(db.itemPath(v.id(id)), thumbs));
+  handle('editors:list', () => actions.listEditors());
+  handle('item:openWith', (id, editorId) => actions.openWith(db.itemPath(v.id(id)), v.str(editorId, 20)));
   handle('items:addTag', (ids, name) => {
     const list = v.ids(ids);
     const n = v.str(name, 60);

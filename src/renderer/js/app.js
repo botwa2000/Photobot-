@@ -1,7 +1,9 @@
 import { icon } from './icons.js';
 import { api, $, $$, esc, num, plural, thumbUrl, debounce, store, save, toast, ask } from './util.js';
 import { Grid } from './grid.js';
+import { Timeline } from './timeline.js';
 import { Viewer } from './viewer.js';
+import { showEditMenu, copyOne, printItems } from './menu.js';
 import { renderPeople, renderPlaces, renderTags, renderFolders, renderSettings } from './pages.js';
 
 const emptyFilter = () => ({ kinds: [], fav: false, tags: [], people: [], places: [], cameras: [], from: '', to: '', text: '', year: null, folderId: null });
@@ -27,6 +29,7 @@ const grid = new Grid(scroller, $('#vlist'), {
   open: (i) => viewer.open(grid.items.slice(), i),
   selectionChanged: updateSelbar,
 });
+const timeline = new Timeline($('#timeline'), $('#datebar'), grid, () => state.group);
 let viewerDirty = false;
 const viewer = new Viewer($('#viewer'), {
   onChange: (e) => {
@@ -159,6 +162,8 @@ async function loadLibrary(resetScroll = false) {
     const total = years.reduce((a, y) => a + y.count, 0);
     $('#lib-sub').textContent = total ? `${plural(total, 'item')} · ${plural(years.length, 'year')}` : '';
     renderScrub(years.map((y) => y.year));
+    $('#timeline').hidden = true;
+    $('#datebar').hidden = true;
     showEmpty(total === 0);
     if (resetScroll) scroller.scrollTop = 0;
     return;
@@ -177,7 +182,9 @@ async function loadLibrary(resetScroll = false) {
     const y = it.taken.slice(0, 4);
     if (years[years.length - 1] !== y) years.push(y);
   }
-  renderScrub([...new Set(years)]);
+  // In Months/Days/All the timeline scrubber replaces the plain year list.
+  $('#scrub').hidden = true;
+  timeline.render();
   showEmpty(items.length === 0);
 }
 
@@ -455,11 +462,35 @@ async function renderFilters() {
 }
 
 // ---------------- selection ----------------
+function selectedItems() {
+  return grid.items.filter((it) => grid.selected.has(it.id));
+}
+
 function updateSelbar() {
   const n = grid.selected.size;
   $('#selbar').hidden = n === 0;
   $('#sel-count').textContent = n === 1 ? '1 selected' : `${num(n)} selected`;
+  // Copy and Edit work on one item at a time.
+  $('#sel-copy').hidden = n !== 1;
+  $('#sel-edit').hidden = n !== 1;
+  $('#sel-print').hidden = !selectedItems().some((it) => it.kind === 'photo');
 }
+
+$('#sel-rotate').addEventListener('click', async () => {
+  const ids = [...grid.selected];
+  await api.rotateBy(ids, 90);
+  for (const it of selectedItems()) it.rotation = ((it.rotation || 0) + 90) % 360;
+  grid.refresh();
+});
+$('#sel-print').addEventListener('click', () => printItems(selectedItems().filter((it) => it.kind === 'photo').map((it) => it.id)));
+$('#sel-copy').addEventListener('click', () => {
+  const [it] = selectedItems();
+  if (it) copyOne(it);
+});
+$('#sel-edit').addEventListener('click', (e) => {
+  const [it] = selectedItems();
+  if (it) showEditMenu(e.currentTarget, it, { dark: true });
+});
 
 $('#sel-clear').addEventListener('click', () => grid.clearSelection());
 $('#sel-fav').addEventListener('click', async () => {
