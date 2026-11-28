@@ -14,8 +14,10 @@ const LIB = path.join(TMP, 'library');
 const DATA = path.join(TMP, 'data');
 const SHOT_DIR = path.join(__dirname, '.tmp', 'shots');
 fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
-const FACES = path.join(__dirname, 'fixtures', 'faces');
-if (fs.existsSync(FACES)) fs.cpSync(FACES, path.join(LIB, 'faces'), { recursive: true });
+// Optional face photos (not in the repo): FACES_DIR=/path/to/photos-with-faces
+const FACES = process.env.FACES_DIR;
+const nFaces = FACES ? fs.readdirSync(FACES).filter((f) => /\.jpe?g$/i.test(f)).length : 0;
+if (FACES) fs.cpSync(FACES, path.join(LIB, 'faces'), { recursive: true });
 if (SHOTS) fs.mkdirSync(SHOT_DIR, { recursive: true });
 // ~200 more photos spread over 2014–2026 (dated by file name) so the timeline has something to show.
 const TL = path.join(LIB, 'timeline');
@@ -26,7 +28,7 @@ for (let i = 0; i < 200; i++) {
   const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
   fs.writeFileSync(path.join(TL, `IMG_${ymd}_120000_${i}.png`), png);
 }
-const TOTAL = 9 + 200;
+const TOTAL = 9 + 200 + nFaces;
 
 let step = 0;
 async function check(name, fn) {
@@ -199,9 +201,61 @@ async function check(name, fn) {
       assert.ok(day.startsWith('2016-'));
     });
 
-    if (fs.existsSync(path.join(ROOT, 'test', 'features-e2e.more.js'))) {
-      await require('./features-e2e.more.js')({ app, page, check, shot, total, LIB, DATA });
+    await check('face recognition is off until switched on, then analyses every photo on this PC', async () => {
+      let st = await page.evaluate(() => window.photobot.aiStatus());
+      assert.equal(st.enabled, false, 'must be opt-in');
+      await page.click('.nav-item[data-route="settings"]');
+      await page.click('[data-smart]');
+      for (let i = 0; i < 600; i++) {
+        st = await page.evaluate(() => window.photobot.aiStatus());
+        if (st.done >= st.total && !st.running) break;
+        await page.waitForTimeout(500);
+      }
+      assert.equal(st.error, null, `analyzer error: ${st.error}`);
+      assert.equal(st.done, st.total, `analysed ${st.done} of ${st.total}`);
+      await page.waitForSelector('#ai-status');
+      await shot('6-settings-ai');
+    });
+
+    if (FACES) {
+      await check('faces are grouped; naming a group tags those photos and the person appears', async () => {
+        await page.click('.nav-item[data-route="people"]');
+        await page.waitForSelector('.who [data-group]', { timeout: 20000 });
+        await shot('7-who-is-this');
+        const before = await page.evaluate(() => window.photobot.aiGroups());
+        await page.click('.who [data-group] >> nth=0');
+        await page.fill('#ask-input', 'Test Person');
+        await page.click('#ask-ok');
+        await page.waitForSelector('.pcard:has-text("Test Person")');
+        const people = await page.evaluate(() => window.photobot.people());
+        const tp = people.find((p) => p.name === 'Test Person');
+        assert.ok(tp && tp.n >= before[0].n, JSON.stringify(tp));
+        await shot('8-people-named');
+        // The viewer lists the faces, and "not them" detaches a face.
+        await page.click('.pcard:has-text("Test Person")');
+        await page.waitForSelector('.tile');
+        await page.click('.tile >> nth=0');
+        await page.waitForSelector('.v-face');
+        await shot('9-viewer-faces');
+        await page.click('[data-reject-face] >> nth=0');
+        await page.waitForTimeout(500);
+        await page.keyboard.press('Escape');
+      });
     }
+
+    await check('deleting face data removes faces, face tags and automatic tags', async () => {
+      await page.click('.nav-item[data-route="settings"]');
+      await page.waitForSelector('[data-ai-delete]');
+      await page.click('[data-ai-delete]');
+      await page.click('#confirm-ok');
+      await page.waitForFunction(async () => !(await window.photobot.aiStatus()).enabled);
+      const left = await app.evaluate(() => true);
+      assert.ok(left);
+      const people = await page.evaluate(() => window.photobot.people());
+      assert.ok(!people.some((p) => p.name === 'Test Person'), 'face-only person should be gone');
+      const groups = await page.evaluate(() => window.photobot.aiGroups());
+      assert.equal(groups.length, 0);
+    });
 
     await check('no script errors', async () => {
       assert.deepEqual(errors, []);

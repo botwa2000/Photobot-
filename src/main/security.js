@@ -139,6 +139,7 @@ const v = {
     if ('theme' in p) out.theme = v.oneOf(p.theme, ['system', 'light', 'dark']);
     if ('watch' in p) out.watch = v.bool(p.watch);
     if ('skipSmall' in p) out.skipSmall = v.bool(p.skipSmall);
+    if ('smart' in p) out.smart = v.bool(p.smart);
     if ('types' in p) {
       const keys = ['jpg', 'png', 'heic', 'webp', 'gif', 'bmp', 'tiff', 'raw', 'mp4', 'mov', 'othervideo'];
       if (!p.types || typeof p.types !== 'object') fail('bad types');
@@ -221,6 +222,8 @@ function resolveAppFile(urlStr) {
   }
   if (rel.includes('\0') || rel.includes('\\') || rel.split('/').includes('..')) return null;
   if (rel === '/' || rel === '') rel = '/index.html';
+  // The analyzer's WebAssembly engine asks for its files next to the page.
+  if (/^\/tfjs-backend-wasm(-simd|-threaded-simd)?\.wasm$/.test(rel)) rel = `/vendor/human/wasm${rel}`;
   const full = path.resolve(RENDERER_DIR, '.' + rel);
   const relative = path.relative(RENDERER_DIR, full);
   if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return null;

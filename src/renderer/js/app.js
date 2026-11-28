@@ -122,7 +122,7 @@ async function renderPage() {
   const el = $('#view-page');
   el.scrollTop = 0;
   const onPick = pick;
-  if (state.route === 'people') await renderPeople(el, { onPick });
+  if (state.route === 'people') await renderPeople(el, { onPick, goSettings: () => go('settings') });
   else if (state.route === 'places') await renderPlaces(el, { onPick });
   else if (state.route === 'tags') await renderTags(el, { onPick });
   else if (state.route === 'folders') await renderFolders(el, { refreshNav });
@@ -589,10 +589,35 @@ const refreshFoldersPage = debounce(() => {
   if (state.route === 'folders' && !document.querySelector('dialog[open]')) renderPage();
 }, 400);
 
+let aiProgress = null;
+api.on('ai:progress', (p) => {
+  aiProgress = p;
+  updateScanCard();
+  if (state.route === 'people' || state.route === 'settings') refreshAiPage();
+});
+const refreshAiPage = debounce(() => {
+  if ((state.route === 'people' || state.route === 'settings') && !document.querySelector('dialog[open]')) renderPage();
+}, 4000);
+api.aiStatus().then((p) => {
+  aiProgress = p;
+  updateScanCard();
+});
+
 function updateScanCard() {
   const card = $('#scan-card');
   const active = [...scanning.values()].find((p) => p.phase === 'reading' || p.phase === 'counting');
-  card.hidden = !active;
+  const ai = aiProgress;
+  const aiBusy = !active && ai && ai.enabled && ai.running && ai.total && ai.done < ai.total;
+  card.hidden = !active && !aiBusy;
+  if (aiBusy) {
+    const pct = Math.floor((ai.done / ai.total) * 100);
+    $('#scan-title').textContent = 'Recognising faces…';
+    $('#scan-bar').parentElement.classList.remove('indeterminate');
+    $('#scan-bar').style.width = `${pct}%`;
+    $('#scan-pct').textContent = `${pct}%`;
+    $('#scan-sub').textContent = `${num(ai.done)} of ${num(ai.total)} photos`;
+    return;
+  }
   if (!active) return;
   const f = state.folders.find((x) => x.id === active.folderId);
   const name = f ? f.path.split(/[\\/]/).filter(Boolean).pop() : 'folder';

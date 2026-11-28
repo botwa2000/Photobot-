@@ -23,6 +23,9 @@ On first start Photobot adds **`D:\Pictures`** automatically (if that folder exi
 - **People**: imports name tags already saved in your photos (Windows Photo Gallery, Lightroom, Picasa, digiKam). You can add names in the viewer, or select many photos and choose *Add person*. Rename or merge people on the People page.
 - **Places**: built from the GPS data in photos and videos, and looked up offline. Grouped by country and city.
 - **Tags**: imports keywords saved in your files. You can add your own one at a time or in bulk.
+- **Actions**: rotate many photos at once, print (one photo per page, Windows print dialog), copy a picture to paste anywhere, and **Edit with…** Paint, Paint.NET, GIMP, Photoshop and other installed editors, the default app, or any app you choose.
+- **Timeline**: hover over the year bar on the right to see every month and the date under the pointer (the exact day in Days view), then click or drag to jump. The date bar at the top opens a calendar where days with photos are highlighted.
+- **Face recognition & smart tags** (optional, off by default, Settings): finds faces on your PC and groups the same person under "Who is this?". Name them once and their photos are tagged, and new photos are recognised automatically. It also suggests tags like *dog*, *car*, *cake* or *boat*. Everything runs offline, with a graphics card when available. "Delete face data" removes it all.
 - **Folders**: scans all subfolders, notices new, changed and deleted files while running, handles drives that are unplugged, and lets you choose which file types to include.
 - **Dark mode**: follows Windows, or set it yourself in Settings.
 
@@ -40,7 +43,7 @@ Photobot never uploads anything and never changes, moves or renames your files. 
 
 ### Keyboard
 
-`← →` previous/next · `F` favorite · `R` rotate · `I` info panel · `S` slideshow · `Del` delete · `+ − 0` zoom · `Esc` back · `Ctrl+K` search · `Ctrl+A` select all · Ctrl/Shift-click to select several.
+`← →` previous/next · `F` favorite · `R` rotate · `Ctrl+C` copy · `Ctrl+P` print · `I` info panel · `S` slideshow · `Del` delete · `+ − 0` zoom · `Esc` back · `Ctrl+K` search · `Ctrl+A` select all · Ctrl/Shift-click to select several.
 
 ## Development
 

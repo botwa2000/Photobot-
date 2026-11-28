@@ -5,3 +5,4 @@ out/
 .DS_Store
 test/.tmp/
 dist-test/
+src/renderer/vendor/

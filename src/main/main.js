@@ -9,6 +9,7 @@ const { Thumbs, MAX_DECODE_PIXELS } = require('./thumbs');
 const { BROWSER_IMAGE, BROWSER_VIDEO, kindOf } = require('./metadata');
 const sec = require('./security');
 const actions = require('./actions');
+const { Recognizer } = require('./recognition');
 
 const { v } = sec;
 
@@ -19,7 +20,8 @@ if (process.env.PHOTOBOT_DATA_DIR) app.setPath('userData', path.resolve(process.
 // pb://   serves thumbnails and indexed media to the UI. No fetch() support: pages
 //         can only use these URLs in <img>/<video>, never read them from script.
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'app', privileges: { standard: true, secure: true } },
+  // supportFetchAPI lets the hidden analyzer load its model files; app:// only serves Photobot's own code.
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'pb', privileges: { standard: true, secure: true, stream: true, corsEnabled: true } },
 ]);
 
@@ -27,6 +29,7 @@ const DEFAULT_SETTINGS = {
   theme: 'system',
   watch: true,
   skipSmall: true,
+  smart: false, // on-device face recognition and automatic tags (opt-in)
   types: { jpg: true, png: true, heic: true, webp: true, gif: true, bmp: false, tiff: true, raw: true, mp4: true, mov: true, othervideo: true },
 };
 
@@ -34,6 +37,7 @@ let win = null;
 let db = null;
 let scanner = null;
 let thumbs = null;
+let recognizer = null;
 
 function settings() {
   const s = db.getSetting('settings', {});
@@ -70,6 +74,9 @@ function start() {
   }
   thumbs = new Thumbs(path.join(dataDir, 'thumbs'), db);
   scanner = new Scanner(db, settings);
+  recognizer = new Recognizer(db, settings);
+  recognizer.on('progress', (p) => send('ai:progress', p));
+  recognizer.on('changed', () => send('library:changed'));
   nativeTheme.themeSource = settings().theme;
 
   registerProtocols();
@@ -78,7 +85,10 @@ function start() {
   let changedTimer = null;
   scanner.on('progress', (p) => {
     send('scan:progress', p);
-    if (p.phase === 'done') prunePrivateCache();
+    if (p.phase === 'done') {
+      prunePrivateCache();
+      recognizer.start();
+    }
   });
   scanner.on('changed', () => {
     if (changedTimer) return;
@@ -109,6 +119,7 @@ function start() {
   setTimeout(() => {
     scanner.scanAll();
     prunePrivateCache();
+    recognizer.start();
   }, 1500);
 }
 
@@ -195,6 +206,10 @@ function registerProtocols() {
     if (!file) return notFound();
     const res = await net.fetch(pathToFileURL(file).toString(), { bypassCustomProtocolHandlers: true }).catch(() => null);
     if (!res || !res.ok) return notFound();
+    // The analyzer may load its own model files (connect-src 'self') and run WebAssembly.
+    if (file.endsWith(`${path.sep}analyzer.html`)) {
+      return withHeaders(res, { 'Content-Security-Policy': sec.CSP.replace("connect-src 'none'", "connect-src 'self'").replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'") });
+    }
     return withHeaders(res);
   });
 
@@ -412,11 +427,36 @@ function registerIpc() {
     if (p.types) next.types = { ...settings().types, ...p.types };
     db.setSetting('settings', next);
     if ('theme' in p) nativeTheme.themeSource = next.theme;
+    if ('smart' in p) {
+      if (next.smart) recognizer.start();
+      else recognizer.stop();
+      send('ai:progress', recognizer.status());
+    }
     if ('watch' in p) {
       if (next.watch) scanner.watchAll();
       else scanner.unwatchAll();
     }
     return next;
+  });
+  handle('ai:status', () => recognizer.status());
+  handle('ai:groups', () => recognizer.groupsList());
+  handle('ai:faces', (id) => recognizer.facesOf(v.id(id)));
+  handle('ai:personFaces', () => recognizer.personFaces());
+  handle('ai:nameGroup', (grp, name) => {
+    recognizer.nameGroup(v.id(grp), v.str(name, 80));
+    send('library:changed');
+  });
+  handle('ai:nameFace', (faceId, name) => {
+    recognizer.nameFace(v.id(faceId), v.str(name, 80));
+    send('library:changed');
+  });
+  handle('ai:rejectFace', (faceId) => {
+    recognizer.rejectFace(v.id(faceId));
+    send('library:changed');
+  });
+  handle('ai:deleteAll', () => {
+    recognizer.deleteAll();
+    send('library:changed');
   });
   handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
   handle('app:openDataDir', () => shell.openPath(app.getPath('userData')));

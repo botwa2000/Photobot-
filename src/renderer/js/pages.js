@@ -9,22 +9,74 @@ function applyTheme(theme) {
 
 const bg = (id, s = 320) => (id ? `style="background-image:url('${thumbUrl(id, s)}')"` : '');
 
-export async function renderPeople(el, { onPick }) {
-  const people = await api.people();
+/** CSS for a face crop: shows only the face box of a photo's thumbnail. */
+export function faceStyle(itemId, box) {
+  const [x, y, w, h] = box;
+  // Widen the box a little so the crop shows the whole head.
+  const pad = 0.35;
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const W = Math.min(1, w * (1 + pad));
+  const H = Math.min(1, h * (1 + pad));
+  const X = Math.min(Math.max(0, cx - W / 2), 1 - W);
+  const Y = Math.min(Math.max(0, cy - H / 2), 1 - H);
+  const pos = (v, size) => (size >= 1 ? 0 : (v / (1 - size)) * 100);
+  return `background-image:url('${thumbUrl(itemId, 640)}');background-size:${100 / W}% ${100 / H}%;background-position:${pos(X, W)}% ${pos(Y, H)}%`;
+}
+
+export async function renderPeople(el, { onPick, goSettings }) {
+  const [people, status] = await Promise.all([api.people(), api.aiStatus()]);
+  const [groups, portraits] = status.enabled ? await Promise.all([api.aiGroups(), api.aiPersonFaces()]) : [[], {}];
+  const portrait = (p) => {
+    const f = portraits[p.name];
+    if (f && f.itemId) return `<span class="face" style="${faceStyle(f.itemId, f.box)}"></span>`;
+    return `<span class="face" ${bg(p.cover)}>${p.cover ? '' : icon('person', 40)}</span>`;
+  };
+  const progress = status.enabled && status.total && status.done < status.total
+    ? `<span class="sub">${icon('sparkle', 14)} Looking for faces… ${num(status.done)} of ${num(status.total)} photos</span>`
+    : `<span class="sub">${people.length ? plural(people.length, 'person', 'people') : ''}</span>`;
   el.innerHTML = `
-    <div class="page-head"><h1>People</h1><span class="sub">${people.length ? plural(people.length, 'person', 'people') : ''}</span></div>
+    <div class="page-head"><h1>People</h1>${progress}</div>
     ${people.length ? `<div class="people-grid">${people.map((p) => `
       <div class="pcard" role="button" tabindex="0" data-name="${esc(p.name)}">
-        <span class="face" ${bg(p.cover)}>${p.cover ? '' : icon('person', 40)}</span>
+        ${portrait(p)}
         <b>${esc(p.name)}</b><span>${plural(p.n, 'item')}</span>
         <button class="edit" data-rename="${esc(p.name)}" aria-label="Rename ${esc(p.name)}" title="Rename or merge">${icon('pencil', 16)}</button>
       </div>`).join('')}</div>` : ''}
+    ${groups.length ? `
+    <section class="info-card">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2>Who is this?</h2>
+        <span class="muted small">Photobot found the same face in several photos. Name them once and all those photos are tagged.</span></div>
+      <div class="who-grid">${groups.map((g) => `
+        <div class="who">
+          <span class="face" style="${faceStyle(g.itemId, g.box)}"></span>
+          <span class="muted small">${plural(g.n, 'photo')}</span>
+          <button class="btn-outline btn-sm" data-group="${g.grp}">Add name</button>
+        </div>`).join('')}</div>
+    </section>` : ''}
+    ${status.enabled ? '' : `
+    <div class="info-card">
+      <h2>${icon('sparkle', 18)} Recognise people automatically</h2>
+      <p>Photobot can find faces in your photos and recognise the same person again, entirely on this PC. Name someone once and their other photos are tagged for you. It can also suggest tags like <i>dog</i>, <i>car</i> or <i>cake</i>.</p>
+      <div><button class="btn-primary" data-enable-ai>Turn on face recognition</button></div>
+    </div>`}
     <div class="info-card">
       <h2>${people.length ? 'Tag more people' : 'No people yet'}</h2>
-      <p>People come from name tags already saved in your photos (by Windows Photo Gallery, Lightroom, Picasa, digiKam and others) and from names you add yourself.</p>
-      <p>To tag someone: open a photo and type their name under <b>People</b>, or select several photos in the library and choose <b>Add person</b>.</p>
+      <p>People also come from name tags already saved in your photos (by Windows Photo Gallery, Lightroom, Picasa, digiKam and others) and from names you add yourself.</p>
+      <p>To tag someone by hand: open a photo and type their name under <b>People</b>, or select several photos in the library and choose <b>Add person</b>.</p>
     </div>`;
   el.onclick = async (e) => {
+    if (e.target.closest('[data-enable-ai]')) return goSettings();
+    const g = e.target.closest('[data-group]');
+    if (g) {
+      const name = await ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: people.map((p) => p.name), ok: 'Save' });
+      if (name) {
+        await api.aiNameGroup(+g.dataset.group, name);
+        toast(`Tagged ${name} — Photobot will now recognise them in other photos too`);
+        renderPeople(el, { onPick, goSettings });
+      }
+      return;
+    }
     const r = e.target.closest('[data-rename]');
     if (r) {
       e.stopPropagation();
@@ -33,7 +85,7 @@ export async function renderPeople(el, { onPick }) {
       if (to && to !== from) {
         await api.renamePerson(from, to);
         toast(`Renamed to ${to}`);
-        renderPeople(el, { onPick });
+        renderPeople(el, { onPick, goSettings });
       }
       return;
     }
@@ -194,8 +246,15 @@ export async function renderFolders(el, { refreshNav }) {
   el.onkeydown = null;
 }
 
+export function aiText(ai) {
+  if (!ai.enabled) return 'Off.';
+  if (ai.error) return `Paused: ${esc(ai.error)}`;
+  if (ai.total && ai.done < ai.total) return `Analysing photos in the background: ${num(ai.done)} of ${num(ai.total)} done.`;
+  return `Up to date — ${num(ai.done)} photos analysed.`;
+}
+
 export async function renderSettings(el) {
-  const [s, info, stats] = await Promise.all([api.getSettings(), api.info(), api.stats()]);
+  const [s, info, stats, ai] = await Promise.all([api.getSettings(), api.info(), api.stats(), api.aiStatus()]);
   const themes = [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']];
   el.innerHTML = `
     <div class="page-head"><h1>Settings</h1></div>
@@ -208,6 +267,12 @@ export async function renderSettings(el) {
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-outline btn-sm" data-open-data>${icon('folder', 14)}Open data folder</button>
           <button class="btn-outline btn-sm" data-clear-cache>${icon('trash', 14)}Clear thumbnail cache</button></div>
         <p class="small">Thumbnails of photos you delete or remove from Photobot are erased automatically.</p></div>
+      <div class="info-card"><h2>${icon('sparkle', 18)} Face recognition &amp; smart tags</h2>
+        <div class="switch-row"><span class="t"><b>Recognise people and suggest tags</b><span>Runs entirely on this PC — nothing is uploaded</span></span>
+          <button class="switch" role="switch" aria-checked="${!!s.smart}" aria-label="Recognise people and suggest tags" data-smart></button></div>
+        <p class="small" id="ai-status">${aiText(ai)}</p>
+        <p class="small">Face prints are biometric data. Photobot keeps them only in its own index on this PC and never writes them into your photos.</p>
+        <div><button class="btn-outline btn-sm" data-ai-delete>${icon('trash', 14)}Delete face data</button></div></div>
       <div class="info-card"><h2>About Photobot</h2>
         <p>Version ${esc(info.version)}</p>
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
@@ -221,6 +286,22 @@ export async function renderSettings(el) {
       return renderSettings(el);
     }
     if (e.target.closest('[data-open-data]')) api.openDataDir();
+    const sm = e.target.closest('[data-smart]');
+    if (sm) {
+      const on = sm.getAttribute('aria-checked') !== 'true';
+      await api.setSettings({ smart: on });
+      toast(on ? 'Face recognition is on — photos are analysed in the background' : 'Face recognition paused');
+      return renderSettings(el);
+    }
+    if (e.target.closest('[data-ai-delete]')) {
+      const ok = await confirmBox({ title: 'Delete face data?', ok: 'Delete', danger: true,
+        message: 'All detected faces, face prints and automatic tags are removed, and so are people tagged only by face recognition. Names you typed yourself or that are saved in your photos stay.' });
+      if (!ok) return;
+      await api.setSettings({ smart: false });
+      await api.aiDeleteAll();
+      toast('Face data deleted');
+      return renderSettings(el);
+    }
     if (e.target.closest('[data-clear-cache]')) {
       await api.clearCache();
       toast('Thumbnail cache cleared');

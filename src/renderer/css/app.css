@@ -355,6 +355,7 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 .pcard .edit:hover { background: var(--surface-2); }
 .info-card { padding: 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
 .info-card h2 { font-size: 16px; }
+.info-card h2 .ic, .page-head .sub .ic { display: inline-block; vertical-align: -3px; margin-right: 6px; }
 .info-card p { margin: 0; color: var(--muted); }
 .country { display: flex; flex-direction: column; gap: 10px; }
 .country h2 { font-size: 16px; display: flex; gap: 8px; align-items: baseline; }
@@ -441,6 +442,20 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 .v-add { display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid #333B45; color: #A3ACB7; }
 .v-add:focus-within { border-color: #3B82F6; }
 .v-add input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: #E8EBEF; outline: none; font-size: 13px; }
+
+/* ---------- faces ---------- */
+.who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
+.who { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.who .face, .pcard .face { background-color: var(--tile-bg); background-repeat: no-repeat; }
+.who .face { width: 84px; height: 84px; border-radius: 42px; }
+.v-faces { display: flex; flex-direction: column; gap: 8px; }
+.v-face { display: flex; align-items: center; gap: 10px; }
+.v-face .face { width: 40px; height: 40px; border-radius: 20px; background-color: #222A33; background-repeat: no-repeat; flex: 0 0 auto; }
+.v-face-name { font-size: 13px; flex: 1; display: flex; align-items: center; gap: 4px; }
+.v-face .x { width: 26px; height: 26px; border: 0; border-radius: 13px; background: transparent; color: #A3ACB7; font-size: 16px; }
+.v-face .x:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.v-chip.auto { background: #1F2A3D; }
+.v-chip.auto svg { color: #8DB4FF; }
 
 /* ---------- menus ---------- */
 .menu { position: fixed; z-index: 100; min-width: 220px; max-width: 320px; padding: 6px; border-radius: 12px; background: var(--surface); color: var(--text); border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; }

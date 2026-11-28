@@ -1,7 +1,8 @@
 // Full-window viewer: photo/video, zoom & pan, filmstrip, details, tags and people.
 import { icon } from './icons.js';
 import { showEditMenu, copyOne, printItems } from './menu.js';
-import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast } from './util.js';
+import { faceStyle } from './pages.js';
+import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast, ask } from './util.js';
 
 export class Viewer {
   constructor(root, { onChange, onFilter }) {
@@ -67,6 +68,7 @@ export class Viewer {
       return this.show();
     }
     if (this.cur?.id !== it.id) return; // user moved on
+    it.faces = it.kind === 'photo' ? await api.aiFaces(it.id).catch(() => []) : [];
     this.it = it;
     this.zoom = 1;
     this.pan = { x: 0, y: 0 };
@@ -151,7 +153,7 @@ export class Viewer {
     const place = [it.city, it.country].filter(Boolean).join(', ');
     const coords = it.lat != null ? `${it.lat.toFixed(5)}, ${it.lon.toFixed(5)}` : '';
     const dims = [it.width && `${it.width} × ${it.height}`, it.duration && formatDuration(it.duration), formatBytes(it.size), it.ext.toUpperCase()].filter(Boolean).join(' · ');
-    const chip = (kind, x) => `<span class="v-chip"><button class="btn-ghost" style="height:auto;padding:0;font-weight:500" data-filter="${kind}" data-v="${esc(x.name)}">${esc(x.name)}</button>
+    const chip = (kind, x) => `<span class="v-chip${x.source === 'auto' || x.source === 'face' ? ' auto' : ''}" ${x.source === 'auto' ? 'title="Suggested automatically"' : x.source === 'face' ? 'title="Recognised by face"' : ''}>${x.source === 'auto' || x.source === 'face' ? icon('sparkle', 12) : ''}<button class="btn-ghost" style="height:auto;padding:0;font-weight:500" data-filter="${kind}" data-v="${esc(x.name)}">${esc(x.name)}</button>
       <button class="x" data-remove="${kind}" data-v="${esc(x.name)}" aria-label="Remove ${esc(x.name)}" title="${x.source === 'file' ? 'Saved in the file — removing hides it in Photobot only' : 'Remove'}">×</button></span>`;
     return `
       <section class="v-sec"><h3>Taken</h3><span class="big">${esc(formatFull(it.taken))}</span><span class="dim">${esc(srcNote.trim())}</span>
@@ -163,6 +165,15 @@ export class Viewer {
         <div class="v-chips">${it.people.map((p) => chip('person', p)).join('') || '<span class="dim">Nobody tagged yet.</span>'}</div>
         <label class="v-add">${icon('plus', 14)}<span class="sr-only">Add person</span><input id="v-add-person" list="v-people" placeholder="Add a person…"></label>
         <datalist id="v-people">${this.peopleNames.map((n) => `<option value="${esc(n)}"></option>`).join('')}</datalist></section>
+      ${it.faces && it.faces.length ? `<section class="v-sec"><h3>Faces in this photo</h3>
+        <div class="v-faces">${it.faces.map((f) => `
+          <div class="v-face">
+            <span class="face" style="${faceStyle(it.id, [f.x, f.y, f.w, f.h])}"></span>
+            ${f.name
+              ? `<span class="v-face-name">${esc(f.name)}${f.how === 'auto' ? ` <span class="dim" title="Recognised automatically">${icon('sparkle', 12)}</span>` : ''}</span>
+                 <button class="x" data-reject-face="${f.id}" title="Not ${esc(f.name)}" aria-label="Not ${esc(f.name)}">×</button>`
+              : `<button class="v-chip link" data-name-face="${f.id}">Who is this?</button>`}
+          </div>`).join('')}</div></section>` : ''}
       <section class="v-sec"><h3>Tags</h3>
         <div class="v-chips">${it.tags.map((t) => chip('tag', t)).join('') || '<span class="dim">No tags yet.</span>'}</div>
         <label class="v-add">${icon('plus', 14)}<span class="sr-only">Add tag</span><input id="v-add-tag" list="v-tags" placeholder="Add a tag…"></label>
@@ -186,6 +197,22 @@ export class Viewer {
         const value = kind === 'place' ? { city: f.dataset.city || null, country: f.dataset.country } : f.dataset.v;
         this.close();
         this.onFilter(kind, value);
+        return;
+      }
+      const nf = e.target.closest('[data-name-face]');
+      if (nf) {
+        ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: this.peopleNames, ok: 'Save' }).then(async (name) => {
+          if (!name) return;
+          await api.aiNameFace(+nf.dataset.nameFace, name);
+          if (!this.peopleNames.includes(name)) this.peopleNames.push(name);
+          await this.reload();
+          toast(`Tagged ${name} — other photos of them will be recognised too`);
+        });
+        return;
+      }
+      const rf = e.target.closest('[data-reject-face]');
+      if (rf) {
+        api.aiRejectFace(+rf.dataset.rejectFace).then(() => this.reload());
         return;
       }
       const r = e.target.closest('[data-remove]');
@@ -318,6 +345,7 @@ export class Viewer {
   async reload() {
     const it = await api.item(this.it.id);
     if (!it) return;
+    it.faces = it.kind === 'photo' ? await api.aiFaces(it.id).catch(() => []) : [];
     this.it = it;
     const info = $('.v-info', this.root);
     if (info) {

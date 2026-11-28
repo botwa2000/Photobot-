@@ -39,9 +39,17 @@ contextBridge.exposeInMainWorld('photobot', {
   openDataDir: invoke('app:openDataDir'),
   clearCache: invoke('app:clearCache'),
   openUrl: invoke('app:openUrl'),
+  aiStatus: invoke('ai:status'),
+  aiGroups: invoke('ai:groups'),
+  aiFaces: invoke('ai:faces'),
+  aiPersonFaces: invoke('ai:personFaces'),
+  aiNameGroup: invoke('ai:nameGroup'),
+  aiNameFace: invoke('ai:nameFace'),
+  aiRejectFace: invoke('ai:rejectFace'),
+  aiDeleteAll: invoke('ai:deleteAll'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
-    if (!['scan:progress', 'library:changed'].includes(channel)) return () => {};
+    if (!['scan:progress', 'library:changed', 'ai:progress'].includes(channel)) return () => {};
     const listener = (_e, payload) => fn(payload);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);
