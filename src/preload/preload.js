@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('photobot', {
   aiNameFace: invoke('ai:nameFace'),
   aiRejectFace: invoke('ai:rejectFace'),
   aiDeleteAll: invoke('ai:deleteAll'),
+  aiRetry: invoke('ai:retry'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
     if (!['scan:progress', 'library:changed', 'ai:progress'].includes(channel)) return () => {};

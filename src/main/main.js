@@ -62,10 +62,33 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
+/** Errors also go to %APPDATA%\\Photobot\\photobot.log (kept under 1 MB) for troubleshooting. */
+function startLog(dataDir) {
+  const file = path.join(dataDir, 'photobot.log');
+  try {
+    if (fs.statSync(file).size > 1024 * 1024) fs.renameSync(file, `${file}.old`);
+  } catch {
+    /* no log yet */
+  }
+  const write = (level, args) => {
+    const line = `${new Date().toISOString()} ${level} ${args.map((a) => (a instanceof Error ? a.stack || a.message : typeof a === 'string' ? a : JSON.stringify(a))).join(' ')}\n`;
+    fs.appendFile(file, line, { mode: 0o600 }, () => {});
+  };
+  const origError = console.error;
+  console.error = (...a) => {
+    origError(...a);
+    write('ERROR', a);
+  };
+  process.on('uncaughtException', (e) => write('FATAL', [e]));
+  process.on('unhandledRejection', (e) => write('ERROR', ['unhandled rejection', e instanceof Error ? e : String(e)]));
+  write('INFO', [`Photobot ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
+}
+
 function start() {
   sec.hardenApp(app, session);
   const dataDir = app.getPath('userData');
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+  startLog(dataDir);
   db = new PhotoDb(path.join(dataDir, 'photobot.db'));
   try {
     fs.chmodSync(path.join(dataDir, 'photobot.db'), 0o600);
@@ -91,6 +114,7 @@ function start() {
     }
   });
   scanner.on('changed', () => {
+    recognizer.start(); // picks up newly found photos while a long scan is still running
     if (changedTimer) return;
     changedTimer = setTimeout(() => {
       changedTimer = null;
@@ -453,6 +477,11 @@ function registerIpc() {
   handle('ai:rejectFace', (faceId) => {
     recognizer.rejectFace(v.id(faceId));
     send('library:changed');
+  });
+  handle('ai:retry', () => {
+    recognizer.window.lastError = null;
+    recognizer.start();
+    send('ai:progress', recognizer.status());
   });
   handle('ai:deleteAll', () => {
     recognizer.deleteAll();

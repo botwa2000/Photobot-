@@ -590,34 +590,82 @@ const refreshFoldersPage = debounce(() => {
 }, 400);
 
 let aiProgress = null;
-api.on('ai:progress', (p) => {
+const aiRate = { t: 0, done: 0, perSec: 0 };
+
+/** "about 3 h 20 min left" from the measured speed. */
+function aiEta(ai) {
+  if (!aiRate.perSec || ai.done >= ai.total) return '';
+  const sec = (ai.total - ai.done) / aiRate.perSec;
+  if (sec < 90) return 'less than 2 min left';
+  const h = Math.floor(sec / 3600);
+  const m = Math.round((sec % 3600) / 60);
+  return `about ${h ? `${h} h ` : ''}${m} min left`;
+}
+
+function onAiProgress(p) {
+  const now = Date.now();
+  if (aiRate.t && p.done > aiRate.done) {
+    const inst = (p.done - aiRate.done) / ((now - aiRate.t) / 1000);
+    aiRate.perSec = aiRate.perSec ? aiRate.perSec * 0.8 + inst * 0.2 : inst;
+  }
+  if (!aiRate.t || p.done !== aiRate.done) {
+    aiRate.t = now;
+    aiRate.done = p.done;
+  }
   aiProgress = p;
-  updateScanCard();
-  if (state.route === 'people' || state.route === 'settings') refreshAiPage();
-});
-const refreshAiPage = debounce(() => {
-  if ((state.route === 'people' || state.route === 'settings') && !document.querySelector('dialog[open]')) renderPage();
-}, 4000);
-api.aiStatus().then((p) => {
-  aiProgress = p;
-  updateScanCard();
-});
+  updateAiCard();
+  // Live text on the Settings and People pages (no full re-render needed).
+  const pct = p.total ? Math.floor((p.done / p.total) * 100) : 0;
+  const st = document.getElementById('ai-status');
+  if (st) st.textContent = aiStatusText(p);
+  const bar = document.getElementById('ai-bar');
+  if (bar) {
+    bar.parentElement.hidden = !(p.enabled && p.total && p.done < p.total);
+    bar.style.width = `${pct}%`;
+  }
+  const retry = document.getElementById('ai-retry');
+  if (retry) retry.hidden = !(p.enabled && p.error);
+  const pp = document.getElementById('ai-people-progress');
+  if (pp) pp.textContent = p.enabled && p.total && p.done < p.total ? `Looking for faces… ${num(p.done)} of ${num(p.total)} photos` : '';
+  if (state.route === 'people') refreshPeopleSoon();
+}
+
+function aiStatusText(ai) {
+  if (!ai.enabled) return 'Off.';
+  if (ai.error) return `Paused because of an error: ${ai.error}`;
+  if (ai.total && ai.done < ai.total) {
+    const eta = aiEta(ai);
+    return `${ai.running ? 'Analysing' : 'Waiting to analyse'} photos in the background: ${num(ai.done)} of ${num(ai.total)} done${eta ? ` · ${eta}` : ''}.`;
+  }
+  return `Up to date — ${num(ai.done)} photos analysed.`;
+}
+
+// New "Who is this?" groups appear while analysis runs: refresh the People page now and then.
+let lastPeopleRefresh = 0;
+function refreshPeopleSoon() {
+  if (Date.now() - lastPeopleRefresh < 30000 || document.querySelector('dialog[open]') || document.querySelector('.menu')) return;
+  lastPeopleRefresh = Date.now();
+  renderPage();
+}
+
+api.on('ai:progress', onAiProgress);
+api.aiStatus().then(onAiProgress);
+
+function updateAiCard() {
+  const ai = aiProgress;
+  const busy = ai && ai.enabled && ai.total && ai.done < ai.total && (ai.running || ai.error);
+  $('#ai-card').hidden = !busy;
+  if (!busy) return;
+  const pct = Math.floor((ai.done / ai.total) * 100);
+  $('#ai-card-bar').style.width = `${pct}%`;
+  $('#ai-card-pct').textContent = `${pct}%`;
+  $('#ai-card-sub').textContent = ai.error ? 'Paused — see Settings' : `${num(ai.done)} of ${num(ai.total)} photos${aiEta(ai) ? ` · ${aiEta(ai)}` : ''}`;
+}
 
 function updateScanCard() {
   const card = $('#scan-card');
   const active = [...scanning.values()].find((p) => p.phase === 'reading' || p.phase === 'counting');
-  const ai = aiProgress;
-  const aiBusy = !active && ai && ai.enabled && ai.running && ai.total && ai.done < ai.total;
-  card.hidden = !active && !aiBusy;
-  if (aiBusy) {
-    const pct = Math.floor((ai.done / ai.total) * 100);
-    $('#scan-title').textContent = 'Recognising faces…';
-    $('#scan-bar').parentElement.classList.remove('indeterminate');
-    $('#scan-bar').style.width = `${pct}%`;
-    $('#scan-pct').textContent = `${pct}%`;
-    $('#scan-sub').textContent = `${num(ai.done)} of ${num(ai.total)} photos`;
-    return;
-  }
+  card.hidden = !active;
   if (!active) return;
   const f = state.folders.find((x) => x.id === active.folderId);
   const name = f ? f.path.split(/[\\/]/).filter(Boolean).pop() : 'folder';

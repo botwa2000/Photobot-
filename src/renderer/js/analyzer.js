@@ -33,8 +33,8 @@ const human = new Human({
 
 let ready = null;
 // Graphics card first; WebAssembly (no GPU needed) as the fallback, then plain JavaScript.
-async function init() {
-  for (const backend of ['webgl', 'wasm', 'cpu']) {
+async function init(order = ['webgl', 'wasm', 'cpu']) {
+  for (const backend of order) {
     human.config.backend = backend;
     try {
       await human.init();
@@ -79,7 +79,15 @@ api.onJob(async (job) => {
   try {
     if (!ready) ready = init();
     await ready;
-    api.done(job.jobId, await analyze(job));
+    try {
+      api.done(job.jobId, await analyze(job));
+    } catch (e) {
+      // Some graphics drivers start WebGL but then fail: switch to the CPU engine once.
+      if (human.tf.getBackend() !== 'webgl') throw e;
+      ready = init(['wasm', 'cpu']);
+      await ready;
+      api.done(job.jobId, await analyze(job));
+    }
   } catch (e) {
     api.failed(job.jobId, String(e && e.message ? e.message : e).slice(0, 200));
   }

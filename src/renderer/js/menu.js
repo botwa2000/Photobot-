@@ -9,14 +9,15 @@ function close() {
   open.remove();
   open = null;
   document.removeEventListener('mousedown', onOutside, true);
-  document.removeEventListener('keydown', onKey, true);
+  window.removeEventListener('keydown', onKey, true);
 }
 function onOutside(e) {
   if (open && !open.contains(e.target)) close();
 }
 function onKey(e) {
   if (e.key === 'Escape') {
-    e.stopPropagation();
+    e.preventDefault();
+    e.stopImmediatePropagation();
     close();
   }
 }
@@ -49,10 +50,10 @@ export function showMenu(anchor, items, { dark = false } = {}) {
     item.run();
   });
   open = el;
-  setTimeout(() => {
-    document.addEventListener('mousedown', onOutside, true);
-    document.addEventListener('keydown', onKey, true);
-  });
+  // Escape is caught at once and before anything else (the viewer must not close under the menu).
+  window.addEventListener('keydown', onKey, true);
+  // Outside clicks only after this click has finished.
+  setTimeout(() => document.addEventListener('mousedown', onOutside, true));
   el.querySelector('button')?.focus();
 }
 

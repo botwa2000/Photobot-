@@ -1,7 +1,7 @@
 {
   "name": "photobot",
   "productName": "Photobot",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Photobot — a private photo & video gallery for Windows",
   "author": "Photobot",
   "private": true,

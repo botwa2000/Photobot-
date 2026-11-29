@@ -213,6 +213,9 @@ async function check(name, fn) {
       }
       assert.equal(st.error, null, `analyzer error: ${st.error}`);
       assert.equal(st.done, st.total, `analysed ${st.done} of ${st.total}`);
+      // The status under the switch updates live, without leaving the page.
+      await page.waitForFunction(() => /Up to date/.test(document.querySelector('#ai-status')?.textContent || ''), null, { timeout: 15000 });
+      assert.equal(await page.getAttribute('[data-smart]', 'aria-checked'), 'true');
       await page.waitForSelector('#ai-status');
       await shot('6-settings-ai');
     });

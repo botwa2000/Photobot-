@@ -33,7 +33,7 @@ export async function renderPeople(el, { onPick, goSettings }) {
     return `<span class="face" ${bg(p.cover)}>${p.cover ? '' : icon('person', 40)}</span>`;
   };
   const progress = status.enabled && status.total && status.done < status.total
-    ? `<span class="sub">${icon('sparkle', 14)} Looking for faces… ${num(status.done)} of ${num(status.total)} photos</span>`
+    ? `<span class="sub">${icon('sparkle', 14)} <span id="ai-people-progress">Looking for faces… ${num(status.done)} of ${num(status.total)} photos</span></span>`
     : `<span class="sub">${people.length ? plural(people.length, 'person', 'people') : ''}</span>`;
   el.innerHTML = `
     <div class="page-head"><h1>People</h1>${progress}</div>
@@ -248,7 +248,7 @@ export async function renderFolders(el, { refreshNav }) {
 
 export function aiText(ai) {
   if (!ai.enabled) return 'Off.';
-  if (ai.error) return `Paused: ${esc(ai.error)}`;
+  if (ai.error) return `Paused because of an error: ${ai.error}`;
   if (ai.total && ai.done < ai.total) return `Analysing photos in the background: ${num(ai.done)} of ${num(ai.total)} done.`;
   return `Up to date — ${num(ai.done)} photos analysed.`;
 }
@@ -270,7 +270,9 @@ export async function renderSettings(el) {
       <div class="info-card"><h2>${icon('sparkle', 18)} Face recognition &amp; smart tags</h2>
         <div class="switch-row"><span class="t"><b>Recognise people and suggest tags</b><span>Runs entirely on this PC — nothing is uploaded</span></span>
           <button class="switch" role="switch" aria-checked="${!!s.smart}" aria-label="Recognise people and suggest tags" data-smart></button></div>
-        <p class="small" id="ai-status">${aiText(ai)}</p>
+        <p class="small" id="ai-status">${esc(aiText(ai))}</p>
+        <div class="bar" ${ai.enabled && ai.total && ai.done < ai.total ? '' : 'hidden'}><div class="bar-fill" id="ai-bar" style="width:${ai.total ? Math.floor((ai.done / ai.total) * 100) : 0}%"></div></div>
+        <div><button class="btn-primary btn-sm" id="ai-retry" data-ai-retry ${ai.enabled && ai.error ? '' : 'hidden'}>Try again</button></div>
         <p class="small">Face prints are biometric data. Photobot keeps them only in its own index on this PC and never writes them into your photos.</p>
         <div><button class="btn-outline btn-sm" data-ai-delete>${icon('trash', 14)}Delete face data</button></div></div>
       <div class="info-card"><h2>About Photobot</h2>
@@ -291,6 +293,11 @@ export async function renderSettings(el) {
       const on = sm.getAttribute('aria-checked') !== 'true';
       await api.setSettings({ smart: on });
       toast(on ? 'Face recognition is on — photos are analysed in the background' : 'Face recognition paused');
+      return renderSettings(el);
+    }
+    if (e.target.closest('[data-ai-retry]')) {
+      await api.aiRetry();
+      toast('Trying again…');
       return renderSettings(el);
     }
     if (e.target.closest('[data-ai-delete]')) {

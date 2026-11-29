@@ -123,6 +123,7 @@ class AnalyzerWindow {
     ipcMain.on('ai:failed', (e, jobId, reason) => {
       if (this.isOurs(e)) {
         this.lastError = typeof reason === 'string' ? reason.slice(0, 200) : 'failed';
+        console.error('face analysis failed:', this.lastError);
         this.finish(jobId, null);
       }
     });
@@ -151,7 +152,9 @@ class AnalyzerWindow {
     this.ready = new Promise((resolve) => {
       this.resolveReady = resolve;
     });
-    const restart = () => {
+    const restart = (_e, details) => {
+      this.lastError = `the analyzer crashed (${details?.reason || 'unknown'})`;
+      console.error(this.lastError);
       for (const id of [...this.jobs.keys()]) this.finish(id, null);
       if (this.win && !this.win.isDestroyed()) this.win.destroy();
       this.win = null;
@@ -168,6 +171,8 @@ class AnalyzerWindow {
     const jobId = this.nextId++;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
+        this.lastError = 'the analyzer stopped responding';
+        console.error(`face analysis timed out on item ${id}`);
         this.finish(jobId, null);
         if (this.win === win && !win.isDestroyed()) win.destroy();
         if (this.win === win) this.win = null;

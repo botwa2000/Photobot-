@@ -429,7 +429,7 @@ export class Viewer {
       if (e.key === 'Escape') document.activeElement.blur();
       return;
     }
-    if (document.querySelector('dialog[open]')) return;
+    if (document.querySelector('dialog[open]') || document.querySelector('.menu')) return;
     const map = {
       Escape: 'close', ArrowLeft: 'prev', ArrowRight: 'next', f: 'fav', F: 'fav', r: 'rotate', R: 'rotate', i: 'info', I: 'info',
       s: 'slideshow', S: 'slideshow', Delete: 'delete', '+': 'zoomin', '=': 'zoomin', '-': 'zoomout',
