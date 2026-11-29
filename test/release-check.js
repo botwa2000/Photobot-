@@ -71,6 +71,42 @@ function run(exePath, { env = {}, args = [], ms = 12000, until = null } = {}) {
     assert.ok(countThumbs(smoke.data) >= 5, `release build made only ${countThumbs(smoke.data)} thumbnails`);
     console.log(`  ok - release build scans the library and makes thumbnails (${countThumbs(smoke.data)} cached)`);
 
+    // Installation check: a fresh install verifies all program files against the manifest.
+    const readSetting = (data, key) => {
+      try {
+        const db = new DatabaseSync(path.join(data, 'photobot.db'), { readOnly: true });
+        const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+        db.close();
+        return row ? JSON.parse(row.value) : null;
+      } catch {
+        return null;
+      }
+    };
+    const hasManifest = fs.existsSync(path.join(path.dirname(exe), 'resources', 'install-manifest.json'));
+    if (hasManifest) {
+      const fresh = await run(exe, { ms: 60000, until: (d) => readSetting(d, 'installCheck') });
+      const rep = readSetting(fresh.data, 'installCheck');
+      assert.ok(rep, 'no installation check was recorded');
+      assert.equal(rep.program.status, 'ok', JSON.stringify(rep.program));
+      assert.equal(rep.ok, true, JSON.stringify(rep));
+      console.log(`  ok - installation check passes on a clean build (${rep.program.files} files verified)`);
+
+      // A leftover file and a modified file are both reported.
+      const copy = path.join(TMP, 'dirty');
+      fs.cpSync(path.dirname(exe), copy, { recursive: true });
+      fs.writeFileSync(path.join(copy, 'leftover-from-old-version.dll'), 'old');
+      const lic = fs.readdirSync(copy).find((f) => /^LICENSE/i.test(f));
+      fs.appendFileSync(path.join(copy, lic), 'x');
+      const dirty = await run(path.join(copy, path.basename(exe)), { ms: 60000, until: (d) => readSetting(d, 'installCheck') });
+      const bad = readSetting(dirty.data, 'installCheck');
+      assert.equal(bad.ok, false);
+      assert.ok(bad.program.extra.includes('leftover-from-old-version.dll'), JSON.stringify(bad.program));
+      assert.ok(bad.program.changed.includes(lic), JSON.stringify(bad.program));
+      console.log('  ok - installation check reports leftover and modified files');
+    } else {
+      console.log('  skip - no installation manifest in this build (it is written when the installer is built)');
+    }
+
     const asNode = await run(exe, { env: { ELECTRON_RUN_AS_NODE: '1' }, args: ['-e', "console.log('RAN_AS_NODE')"] });
     assert.ok(!asNode.out.includes('RAN_AS_NODE'), 'ELECTRON_RUN_AS_NODE was honoured');
     console.log('  ok - cannot be abused as a Node.js interpreter (runAsNode fuse off)');

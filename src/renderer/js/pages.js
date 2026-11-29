@@ -246,6 +246,21 @@ export async function renderFolders(el, { refreshNav }) {
   el.onkeydown = null;
 }
 
+function installHtml(r) {
+  if (!r) return '<p class="small">Not checked yet.</p>';
+  const when = new Date(r.checkedAt).toLocaleString();
+  const head = r.ok
+    ? `<p class="ok-line">${icon('check', 16)} Clean — version ${esc(r.version)}${r.previousVersion && r.previousVersion !== r.version ? ` (updated from ${esc(r.previousVersion)})` : ''}</p>`
+    : `<p class="bad-line">${icon('x', 16)} Problems found — version ${esc(r.version)}</p>`;
+  const p = r.program;
+  const prog = p.status === 'skipped'
+    ? `Program files: not checked (${esc(p.reason)}).`
+    : p.status === 'ok' ? `Program files: all ${num(p.files)} files match the build.`
+      : `Program files: ${esc(p.reason || '')}${p.missing.length ? ` ${p.missing.length} missing (${esc(p.missing.slice(0, 3).join(', '))}…)` : ''}${p.changed.length ? ` ${p.changed.length} modified (${esc(p.changed.slice(0, 3).join(', '))}…)` : ''}${p.extra.length ? ` ${p.extra.length} left over from an old version (${esc(p.extra.slice(0, 3).join(', '))}…)` : ''}. Reinstall Photobot to repair it — your library is kept.`;
+  const data = r.data.status === 'ok' ? 'Your library data: healthy.' : `Your library data: ${esc(r.data.problems.join('; '))}`;
+  return `${head}<p class="small">${prog}<br>${data}<br>Last checked ${esc(when)}.</p>`;
+}
+
 export function aiText(ai) {
   if (!ai.enabled) return 'Off.';
   if (ai.error) return `Paused because of an error: ${ai.error}`;
@@ -254,7 +269,7 @@ export function aiText(ai) {
 }
 
 export async function renderSettings(el) {
-  const [s, info, stats, ai] = await Promise.all([api.getSettings(), api.info(), api.stats(), api.aiStatus()]);
+  const [s, info, stats, ai, check] = await Promise.all([api.getSettings(), api.info(), api.stats(), api.aiStatus(), api.installLast()]);
   const themes = [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']];
   el.innerHTML = `
     <div class="page-head"><h1>Settings</h1></div>
@@ -275,10 +290,14 @@ export async function renderSettings(el) {
         <div><button class="btn-primary btn-sm" id="ai-retry" data-ai-retry ${ai.enabled && ai.error ? '' : 'hidden'}>Try again</button></div>
         <p class="small">Face prints are biometric data. Photobot keeps them only in its own index on this PC and never writes them into your photos.</p>
         <div><button class="btn-outline btn-sm" data-ai-delete>${icon('trash', 14)}Delete face data</button></div></div>
+      <div class="info-card"><h2>Installation</h2>${installHtml(check)}
+        <div><button class="btn-outline btn-sm" data-install-check>${icon('shield', 14)}Check now</button></div></div>
       <div class="info-card"><h2>About Photobot</h2>
         <p>Version ${esc(info.version)}</p>
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
-        <p class="small">Place names: GeoNames, licensed CC BY 4.0.</p></div>
+        <p class="small">Place names: GeoNames, licensed CC BY 4.0.</p>
+        <div><button class="btn-outline btn-sm" data-diagnostics>${icon('copy', 14)}Copy diagnostics</button></div>
+        <p class="small">Copies version, Windows and graphics details and the recent error log (no photos, names or file contents) for troubleshooting.</p></div>
     </div>`;
   el.onclick = async (e) => {
     const th = e.target.closest('[data-theme]');
@@ -291,9 +310,39 @@ export async function renderSettings(el) {
     const sm = e.target.closest('[data-smart]');
     if (sm) {
       const on = sm.getAttribute('aria-checked') !== 'true';
-      await api.setSettings({ smart: on });
-      toast(on ? 'Face recognition is on — photos are analysed in the background' : 'Face recognition paused');
+      // Flip at once so the click is visibly taken, then confirm with the app.
+      sm.setAttribute('aria-checked', on);
+      sm.disabled = true;
+      const st = el.querySelector('#ai-status');
+      if (st) st.textContent = on ? 'Turning on…' : 'Turning off…';
+      try {
+        const res = await Promise.race([
+          api.setSettings({ smart: on }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("Photobot's background process didn't answer within 15 seconds")), 15000)),
+        ]);
+        if (!!res.smart !== on) throw new Error('the setting was not saved');
+        toast(on ? 'Face recognition is on — photos are analysed in the background' : 'Face recognition paused');
+        return renderSettings(el);
+      } catch (err) {
+        sm.setAttribute('aria-checked', !on);
+        sm.disabled = false;
+        if (st) st.textContent = `Couldn't switch ${on ? 'on' : 'off'}: ${err.message}. Use "Copy diagnostics" below and send it to support.`;
+        api.log(`switch failed: ${err.stack || err.message}`).catch(() => {});
+        return;
+      }
+    }
+    const ic = e.target.closest('[data-install-check]');
+    if (ic) {
+      ic.disabled = true;
+      ic.textContent = 'Checking…';
+      const r = await api.installCheck();
+      toast(r && r.ok ? 'Installation check passed ✓' : 'The installation check found problems');
       return renderSettings(el);
+    }
+    if (e.target.closest('[data-diagnostics]')) {
+      await api.diagnostics();
+      toast('Diagnostics copied — paste them into your message');
+      return;
     }
     if (e.target.closest('[data-ai-retry]')) {
       await api.aiRetry();

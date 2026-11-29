@@ -76,6 +76,10 @@ jobs:
       - name: Release build checks (works end to end; can't run as Node; tampered app.asar refused)
         run: node test/release-check.js --exe dist/win-unpacked/Photobot.exe
 
+      - name: Install, update-over-old and uninstall test (real installer, silent)
+        shell: bash
+        run: node test/install-test.js dist/Photobot-Setup-*.exe
+
       - name: Checksums
         shell: bash
         run: cd dist && sha256sum Photobot-Setup-*.exe Photobot-Portable-*.exe | tee SHA256SUMS.txt

@@ -48,9 +48,13 @@ contextBridge.exposeInMainWorld('photobot', {
   aiRejectFace: invoke('ai:rejectFace'),
   aiDeleteAll: invoke('ai:deleteAll'),
   aiRetry: invoke('ai:retry'),
+  log: invoke('app:log'),
+  diagnostics: invoke('app:diagnostics'),
+  installCheck: invoke('install:check'),
+  installLast: invoke('install:last'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
-    if (!['scan:progress', 'library:changed', 'ai:progress'].includes(channel)) return () => {};
+    if (!['scan:progress', 'library:changed', 'ai:progress', 'install:checked'].includes(channel)) return () => {};
     const listener = (_e, payload) => fn(payload);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);

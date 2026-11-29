@@ -443,6 +443,10 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 .v-add:focus-within { border-color: #3B82F6; }
 .v-add input { flex: 1 1 auto; min-width: 0; border: 0; background: transparent; color: #E8EBEF; outline: none; font-size: 13px; }
 
+.ok-line, .bad-line { display: flex; align-items: center; gap: 6px; margin: 0; font-weight: 600; }
+.ok-line { color: var(--ok-text); }
+.bad-line { color: var(--danger); }
+
 /* ---------- faces ---------- */
 .who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
 .who { display: flex; flex-direction: column; align-items: center; gap: 6px; }

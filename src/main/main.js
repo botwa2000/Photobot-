@@ -2,7 +2,7 @@
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
-const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, nativeTheme, Menu, session } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol, net, nativeTheme, Menu, session, clipboard } = require('electron');
 const { PhotoDb } = require('./db');
 const { Scanner } = require('./scanner');
 const { Thumbs, MAX_DECODE_PIXELS } = require('./thumbs');
@@ -10,6 +10,7 @@ const { BROWSER_IMAGE, BROWSER_VIDEO, kindOf } = require('./metadata');
 const sec = require('./security');
 const actions = require('./actions');
 const { Recognizer } = require('./recognition');
+const { runInstallCheck } = require('./installcheck');
 
 const { v } = sec;
 
@@ -138,6 +139,12 @@ function start() {
     }
   }
 
+  // After an install or update: verify program files and data (see installcheck.js).
+  setTimeout(() => {
+    const previous = db.getSetting('installedVersion', null);
+    if (previous !== app.getVersion() || process.env.PHOTOBOT_FORCE_INSTALL_CHECK) installCheck(previous, true);
+  }, 3000);
+
   // Catch up with anything that changed while Photobot was closed, and drop
   // thumbnails of photos that are gone.
   setTimeout(() => {
@@ -145,6 +152,20 @@ function start() {
     prunePrivateCache();
     recognizer.start();
   }, 1500);
+}
+
+async function installCheck(previous, announce) {
+  try {
+    const report = await runInstallCheck({ app, db, thumbsDir: path.join(app.getPath('userData'), 'thumbs'), previousVersion: previous });
+    db.setSetting('installCheck', report);
+    db.setSetting('installedVersion', app.getVersion());
+    if (!report.ok) console.error('installation check found problems', JSON.stringify(report));
+    if (announce) send('install:checked', report);
+    return report;
+  } catch (e) {
+    console.error('installation check failed', e);
+    return null;
+  }
 }
 
 const prunePrivateCache = debounce(() => {
@@ -452,9 +473,22 @@ function registerIpc() {
     db.setSetting('settings', next);
     if ('theme' in p) nativeTheme.themeSource = next.theme;
     if ('smart' in p) {
-      if (next.smart) recognizer.start();
-      else recognizer.stop();
-      send('ai:progress', recognizer.status());
+      // Answer the switch first; start/stop the analyzer right after, separately, so a
+      // problem there can never leave the switch unresponsive. Problems are reported.
+      setImmediate(() => {
+        try {
+          if (next.smart) recognizer.start();
+          else recognizer.stop();
+        } catch (err) {
+          recognizer.window.lastError = `could not start: ${err.message}`;
+          console.error('face recognition could not start', err);
+        }
+        try {
+          send('ai:progress', recognizer.status());
+        } catch (err) {
+          console.error('face recognition status failed', err);
+        }
+      });
     }
     if ('watch' in p) {
       if (next.watch) scanner.watchAll();
@@ -487,12 +521,61 @@ function registerIpc() {
     recognizer.deleteAll();
     send('library:changed');
   });
+  handle('install:check', () => installCheck(db.getSetting('installedVersion', null), false));
+  handle('install:last', () => db.getSetting('installCheck', null));
+  handle('app:log', (msg) => {
+    console.error('[window]', v.str(String(msg), 4000, { allowEmpty: true }));
+  });
+  handle('app:diagnostics', async () => {
+    const text = await diagnostics();
+    clipboard.writeText(text);
+    return text;
+  });
   handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
   handle('app:openDataDir', () => shell.openPath(app.getPath('userData')));
   handle('app:clearCache', async () => {
     await thumbs.clear();
     return true;
   });
+}
+
+/** A support report the user can paste: versions, graphics, recognition state and recent log lines. */
+async function diagnostics() {
+  const home = app.getPath('home');
+  const redact = (s) => String(s).split(home).join('%USERPROFILE%');
+  let gpu = {};
+  try {
+    const info = await app.getGPUInfo('basic');
+    gpu = (info.gpuDevice || []).map((d) => `${d.active ? '*' : ' '} vendor ${d.vendorId} device ${d.deviceId} driver ${d.driverVersion || '?'}`);
+  } catch {
+    gpu = ['unavailable'];
+  }
+  let ai = {};
+  try {
+    ai = recognizer.status();
+  } catch (e) {
+    ai = { error: e.message };
+  }
+  let logTail = '';
+  try {
+    logTail = fs.readFileSync(path.join(app.getPath('userData'), 'photobot.log'), 'utf8').split('\n').slice(-40).join('\n');
+  } catch {
+    logTail = '(no log)';
+  }
+  const s = settings();
+  return redact([
+    `Photobot ${app.getVersion()} (${app.isPackaged ? 'installed' : 'development'})`,
+    `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, Node ${process.versions.node}`,
+    `Windows ${process.getSystemVersion?.() || process.platform} ${process.arch}`,
+    `GPU features: ${JSON.stringify(app.getGPUFeatureStatus())}`,
+    `GPU devices: ${[].concat(gpu).join(' | ')}`,
+    `Library: ${JSON.stringify(db.stats())}, folders ${db.listFolders().length}, scanning ${scanner.status().length}`,
+    `Settings: smart=${s.smart} watch=${s.watch} theme=${s.theme}`,
+    `Recognition: ${JSON.stringify(ai)}`,
+    `Last installation check: ${JSON.stringify(db.getSetting('installCheck', null))}`,
+    '--- log ---',
+    logTail,
+  ].join('\n'));
 }
 
 /** Folders added automatically on first start. PHOTOBOT_DEFAULT_FOLDERS (separated by ';') overrides it. */

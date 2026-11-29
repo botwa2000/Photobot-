@@ -20,6 +20,19 @@ const state = {
   years: [],
 };
 
+// Any unexpected error is shown and written to photobot.log instead of failing silently.
+function reportError(msg) {
+  const text = String(msg || 'unknown error').slice(0, 300);
+  try {
+    toast(`Something went wrong: ${text}`);
+  } catch {
+    /* toast not ready */
+  }
+  api.log(text).catch(() => {});
+}
+window.addEventListener('error', (e) => reportError(e.error?.stack || e.message));
+window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.stack || e.reason?.message || e.reason));
+
 // Paint icons declared in the static markup.
 for (const el of $$('[data-icon]')) el.innerHTML = icon(el.dataset.icon);
 $('#brand-mark').innerHTML = icon('logo', 18);
@@ -649,6 +662,10 @@ function refreshPeopleSoon() {
 }
 
 api.on('ai:progress', onAiProgress);
+api.on('install:checked', (r) => {
+  const what = r.previousVersion ? `Updated ${r.previousVersion} → ${r.version}` : `Photobot ${r.version} installed`;
+  toast(r.ok ? `${what} — installation check passed ✓` : `${what} — the installation check found problems. See Settings → Installation.`);
+});
 api.aiStatus().then(onAiProgress);
 
 function updateAiCard() {
