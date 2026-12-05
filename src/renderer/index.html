@@ -121,6 +121,13 @@
   <div class="dialog-actions"><button type="button" class="btn-outline" id="confirm-cancel">Cancel</button><button type="button" class="btn-primary" id="confirm-ok">OK</button></div>
 </dialog>
 
+<dialog id="diag" class="dialog diag">
+  <h2>Diagnostics</h2>
+  <p class="muted small" id="diag-note"></p>
+  <textarea id="diag-text" readonly spellcheck="false" aria-label="Diagnostics text"></textarea>
+  <div class="dialog-actions"><button type="button" class="btn-outline" id="diag-copy">Copy again</button><button type="button" class="btn-primary" id="diag-close">Close</button></div>
+</dialog>
+
 <div class="drop-hint" id="drop-hint" hidden><div>Drop folders to add them to Photobot</div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 

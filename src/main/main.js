@@ -529,8 +529,15 @@ function registerIpc() {
   });
   handle('app:diagnostics', async () => {
     const text = await diagnostics();
-    clipboard.writeText(text);
-    return text;
+    // Electron 45's clipboard is asynchronous: wait for it and report failures.
+    let copied = false;
+    try {
+      await clipboard.writeText(text);
+      copied = (await clipboard.readText()) === text;
+    } catch (e) {
+      console.error('copying diagnostics failed', e);
+    }
+    return { text, copied };
   });
   handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
   handle('app:openDataDir', () => shell.openPath(app.getPath('userData')));
@@ -579,10 +586,10 @@ async function selfTest(outFile) {
         ai: recognizer.status(),
       });
     }
-    clipboard.writeText('');
+    await clipboard.writeText('');
     step('click diagnostics', await clickAt('[data-diagnostics]'));
     await wait(4000);
-    step('after diagnostics', { clipboardChars: clipboard.readText().length, toast: await js(`document.querySelector('#toast')?.textContent`) });
+    step('after diagnostics', { clipboardChars: (await clipboard.readText()).length, dialogOpen: await js(`!!document.querySelector('#diag[open]')`), toast: await js(`document.querySelector('#toast')?.textContent`) });
     out.errors = await js('window.__selftestErrors');
   } catch (e) {
     out.errors.push(`self-test: ${e.stack || e.message}`);

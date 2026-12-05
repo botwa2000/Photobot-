@@ -36,6 +36,7 @@ const timer = setInterval(() => {
     assert.equal(after?.savedSmart, true, 'the setting was not saved');
     const diag = r.steps.find((s) => s.name === 'after diagnostics');
     assert.ok(diag?.clipboardChars > 100, 'Copy diagnostics put nothing on the clipboard');
+    assert.equal(diag?.dialogOpen, true, 'the diagnostics window did not open');
     assert.deepEqual(r.errors, []);
     console.log('\nUI self-test passed.');
   } catch (e) {

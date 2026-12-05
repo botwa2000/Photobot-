@@ -340,8 +340,21 @@ export async function renderSettings(el) {
       return renderSettings(el);
     }
     if (e.target.closest('[data-diagnostics]')) {
-      await api.diagnostics();
-      toast('Diagnostics copied — paste them into your message');
+      // Shown in a window as well, so they can always be copied by hand.
+      const dlg = document.getElementById('diag');
+      const ta = document.getElementById('diag-text');
+      const note = document.getElementById('diag-note');
+      const show = (r) => {
+        ta.value = r.text;
+        note.textContent = r.copied ? 'Copied to the clipboard — paste it into your message. You can also select the text below.'
+          : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.";
+        if (!dlg.open) dlg.showModal();
+        ta.focus();
+        ta.select();
+      };
+      document.getElementById('diag-close').onclick = () => dlg.close();
+      document.getElementById('diag-copy').onclick = async () => show(await api.diagnostics());
+      show(await api.diagnostics());
       return;
     }
     if (e.target.closest('[data-ai-retry]')) {
