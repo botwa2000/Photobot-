@@ -200,6 +200,7 @@ function createWindow() {
   });
   if (db.getSetting('maximized', false)) win.maximize();
   win.once('ready-to-show', () => win.show());
+  if (process.env.PHOTOBOT_SELFTEST) win.webContents.once('did-finish-load', () => selfTest(process.env.PHOTOBOT_SELFTEST).catch((e) => console.error('self-test', e)));
   win.loadURL(`${sec.APP_ORIGIN}/index.html`);
 
   win.webContents.on('before-input-event', (_e, input) => {
@@ -537,6 +538,57 @@ function registerIpc() {
     await thumbs.clear();
     return true;
   });
+}
+
+/**
+ * Self-test of the real UI (used by CI against the installed, fully hardened build,
+ * where no debugger can attach): clicks the face-recognition switch and "Copy
+ * diagnostics" with real mouse events and writes what happened to a JSON file.
+ */
+async function selfTest(outFile) {
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const js = (code) => win.webContents.executeJavaScript(code, true);
+  const out = { steps: [], errors: [] };
+  const step = (name, data) => out.steps.push({ name, t: Date.now(), ...data });
+  const clickAt = async (selector) => {
+    const r = await js(`(() => { const e = document.querySelector(${JSON.stringify(selector)}); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), top: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.outerHTML.slice(0, 120) || null }; })()`);
+    if (!r) return { found: false };
+    win.focus();
+    win.webContents.focus();
+    for (const type of ['mouseMove', 'mouseDown', 'mouseUp']) {
+      win.webContents.sendInputEvent({ type, x: r.x, y: r.y, button: 'left', clickCount: 1 });
+      await wait(60);
+    }
+    return { found: true, ...r };
+  };
+  try {
+    await wait(4000);
+    await js(`window.__selftestErrors = []; addEventListener('error', (e) => __selftestErrors.push(String(e.message))); addEventListener('unhandledrejection', (e) => __selftestErrors.push(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)));`);
+    step('open settings', await clickAt('.nav-item[data-route="settings"]'));
+    await wait(2500);
+    step('settings shown', { switchState: await js(`document.querySelector('[data-smart]')?.getAttribute('aria-checked') ?? 'missing'`), status: await js(`document.querySelector('#ai-status')?.textContent`) });
+    step('click switch', await clickAt('[data-smart]'));
+    for (const ms of [300, 3000, 10000]) {
+      await wait(ms);
+      step(`after switch +${ms}ms`, {
+        switchState: await js(`document.querySelector('[data-smart]')?.getAttribute('aria-checked') ?? 'missing'`),
+        disabled: await js(`!!document.querySelector('[data-smart]')?.disabled`),
+        status: await js(`document.querySelector('#ai-status')?.textContent`),
+        toast: await js(`document.querySelector('#toast')?.hidden ? '' : document.querySelector('#toast')?.textContent`),
+        savedSmart: settings().smart,
+        ai: recognizer.status(),
+      });
+    }
+    clipboard.writeText('');
+    step('click diagnostics', await clickAt('[data-diagnostics]'));
+    await wait(4000);
+    step('after diagnostics', { clipboardChars: clipboard.readText().length, toast: await js(`document.querySelector('#toast')?.textContent`) });
+    out.errors = await js('window.__selftestErrors');
+  } catch (e) {
+    out.errors.push(`self-test: ${e.stack || e.message}`);
+  }
+  fs.writeFileSync(outFile, JSON.stringify(out, null, 1));
+  app.quit();
 }
 
 /** A support report the user can paste: versions, graphics, recognition state and recent log lines. */

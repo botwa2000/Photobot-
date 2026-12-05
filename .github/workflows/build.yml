@@ -76,6 +76,9 @@ jobs:
       - name: Release build checks (works end to end; can't run as Node; tampered app.asar refused)
         run: node test/release-check.js --exe dist/win-unpacked/Photobot.exe
 
+      - name: UI self-test of the release build (real clicks on the switch and Copy diagnostics)
+        run: node test/ui-selftest.js --exe dist/win-unpacked/Photobot.exe
+
       - name: Install, update-over-old and uninstall test (real installer, silent)
         shell: bash
         run: node test/install-test.js dist/Photobot-Setup-*.exe
