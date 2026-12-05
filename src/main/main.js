@@ -527,8 +527,8 @@ function registerIpc() {
   handle('app:log', (msg) => {
     console.error('[window]', v.str(String(msg), 4000, { allowEmpty: true }));
   });
-  handle('app:diagnostics', async () => {
-    const text = await diagnostics();
+  handle('app:diagnostics', async (ui) => {
+    const text = `${await diagnostics()}\n--- screen state ---\n${typeof ui === 'string' ? ui.slice(0, 20000) : ''}`;
     // Electron 45's clipboard is asynchronous: wait for it and report failures.
     let copied = false;
     try {

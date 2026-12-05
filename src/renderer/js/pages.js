@@ -268,6 +268,28 @@ export function aiText(ai) {
   return `Up to date — ${num(ai.done)} photos analysed.`;
 }
 
+/** Opens the diagnostics window (also Ctrl+Shift+D anywhere) and copies the report. */
+export async function openDiagnostics() {
+  const dlg = document.getElementById('diag');
+  const ta = document.getElementById('diag-text');
+  const note = document.getElementById('diag-note');
+  // Screen state is captured before this window opens, so it shows what you were looking at.
+  const ui = typeof window.__photobotUiState === 'function' ? window.__photobotUiState() : '';
+  const load = async () => {
+    const r = await api.diagnostics(ui);
+    ta.value = r.text;
+    note.textContent = r.copied ? 'Copied to the clipboard — paste it into your message. You can also select the text below.'
+      : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.";
+    ta.focus();
+    ta.select();
+  };
+  document.getElementById('diag-close').onclick = () => dlg.close();
+  document.getElementById('diag-copy').onclick = load;
+  if (!dlg.open) dlg.showModal();
+  ta.value = 'Collecting…';
+  await load();
+}
+
 export async function renderSettings(el) {
   const [s, info, stats, ai, check] = await Promise.all([api.getSettings(), api.info(), api.stats(), api.aiStatus(), api.installLast()]);
   const themes = [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']];
@@ -297,7 +319,7 @@ export async function renderSettings(el) {
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
         <p class="small">Place names: GeoNames, licensed CC BY 4.0.</p>
         <div><button class="btn-outline btn-sm" data-diagnostics>${icon('copy', 14)}Copy diagnostics</button></div>
-        <p class="small">Copies version, Windows and graphics details and the recent error log (no photos, names or file contents) for troubleshooting.</p></div>
+        <p class="small">Copies version, Windows and graphics details, the app's screen state and the recent error log (no photos, names or file contents) for troubleshooting. Shortcut: Ctrl+Shift+D.</p></div>
     </div>`;
   el.onclick = async (e) => {
     const th = e.target.closest('[data-theme]');
@@ -340,21 +362,7 @@ export async function renderSettings(el) {
       return renderSettings(el);
     }
     if (e.target.closest('[data-diagnostics]')) {
-      // Shown in a window as well, so they can always be copied by hand.
-      const dlg = document.getElementById('diag');
-      const ta = document.getElementById('diag-text');
-      const note = document.getElementById('diag-note');
-      const show = (r) => {
-        ta.value = r.text;
-        note.textContent = r.copied ? 'Copied to the clipboard — paste it into your message. You can also select the text below.'
-          : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.";
-        if (!dlg.open) dlg.showModal();
-        ta.focus();
-        ta.select();
-      };
-      document.getElementById('diag-close').onclick = () => dlg.close();
-      document.getElementById('diag-copy').onclick = async () => show(await api.diagnostics());
-      show(await api.diagnostics());
+      openDiagnostics();
       return;
     }
     if (e.target.closest('[data-ai-retry]')) {

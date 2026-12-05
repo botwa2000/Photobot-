@@ -31,6 +31,43 @@ function reportError(msg) {
   api.log(text).catch(() => {});
 }
 window.addEventListener('error', (e) => reportError(e.error?.stack || e.message));
+
+// ---- troubleshooting trace (kept in memory, only shown in Diagnostics) ----
+const trace = { pointer: [], renders: [] };
+const describe = (el) => (el && el.nodeType === 1 ? `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ''}${el.classList.length ? `.${[...el.classList].join('.')}` : ''}${[...el.attributes].filter((a) => a.name.startsWith('data-')).map((a) => `[${a.name}]`).join('')}` : String(el));
+for (const type of ['pointerdown', 'pointerup', 'click']) {
+  window.addEventListener(type, (e) => {
+    const top = document.elementFromPoint(e.clientX, e.clientY);
+    trace.pointer.push(`${new Date().toISOString().slice(11, 23)} ${type} @${Math.round(e.clientX)},${Math.round(e.clientY)} target=${describe(e.target)} top=${describe(top)} defaultPrevented=${e.defaultPrevented}`);
+    if (trace.pointer.length > 30) trace.pointer.shift();
+  }, true);
+}
+export function noteRender(what) {
+  trace.renders.push(`${new Date().toISOString().slice(11, 23)} ${what}`);
+  if (trace.renders.length > 30) trace.renders.shift();
+}
+window.__photobotUiState = () => {
+  const sw = document.querySelector('[data-smart]');
+  let overSwitch = null;
+  if (sw) {
+    const b = sw.getBoundingClientRect();
+    overSwitch = `${describe(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2))} (switch box ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)}, disabled=${sw.disabled}, checked=${sw.getAttribute('aria-checked')})`;
+  }
+  return [
+    `route=${state.route} window=${innerWidth}x${innerHeight} dpr=${devicePixelRatio} focus=${document.hasFocus()} active=${describe(document.activeElement)}`,
+    `open dialogs: ${[...document.querySelectorAll('dialog[open]')].map(describe).join(', ') || 'none'}; menus: ${document.querySelectorAll('.menu').length}`,
+    `element on top of the switch: ${overSwitch}`,
+    `view-page onclick: ${typeof document.getElementById('view-page').onclick}`,
+    '--- page renders ---', ...trace.renders,
+    '--- last pointer events ---', ...trace.pointer,
+  ].join('\n');
+};
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+    e.preventDefault();
+    import('./pages.js').then((m) => m.openDiagnostics());
+  }
+}, true);
 window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.stack || e.reason?.message || e.reason));
 
 // Paint icons declared in the static markup.
@@ -132,6 +169,7 @@ function go(route, base) {
 }
 
 async function renderPage() {
+  noteRender(`renderPage ${state.route}`);
   const el = $('#view-page');
   el.scrollTop = 0;
   const onPick = pick;
