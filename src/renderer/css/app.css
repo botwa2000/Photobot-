@@ -478,6 +478,20 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 .dialog p { margin: 0 0 8px; line-height: 1.5; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
 .dialog.diag { width: min(760px, 94vw); }
+.dialog.compress { width: min(720px, 94vw); }
+.dialog.compress h2 { display: flex; align-items: center; gap: 8px; }
+.levels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.level { display: flex; flex-direction: column; gap: 6px; text-align: left; padding: 12px; border-radius: 12px; border: 2px solid var(--line); background: var(--surface); color: var(--text); font-size: 12px; line-height: 1.4; }
+.level b { font-size: 14px; }
+.level[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.level .est { margin-top: auto; font-weight: 700; font-size: 13px; color: var(--accent-text); }
+.level .est small { font-weight: 400; color: var(--muted); }
+.where { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.where .opt { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border-radius: 10px; border: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+.where .path { font-family: ui-monospace, Consolas, monospace; font-size: 12px; word-break: break-all; }
+.dialog.compress .bar { margin: 14px 0 8px; }
+.dialog.compress pre { white-space: pre-wrap; max-height: 160px; overflow: auto; }
+@media (max-width: 700px) { .levels { grid-template-columns: 1fr; } }
 .diag textarea { width: 100%; height: 340px; resize: vertical; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-2); color: var(--text); }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 10px; background: #1B1F24; color: #fff; font-size: 13px; box-shadow: var(--shadow); }
 .drop-hint { position: fixed; inset: 0; z-index: 90; background: rgba(37, 99, 235, 0.12); border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; pointer-events: none; }

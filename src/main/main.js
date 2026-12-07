@@ -11,6 +11,7 @@ const sec = require('./security');
 const actions = require('./actions');
 const { Recognizer } = require('./recognition');
 const { runInstallCheck } = require('./installcheck');
+const { Compressor, LEVELS, ffmpegPath } = require('./compress');
 
 const { v } = sec;
 
@@ -39,6 +40,7 @@ let db = null;
 let scanner = null;
 let thumbs = null;
 let recognizer = null;
+let compressor = null;
 
 function settings() {
   const s = db.getSetting('settings', {});
@@ -99,6 +101,13 @@ function start() {
   thumbs = new Thumbs(path.join(dataDir, 'thumbs'), db);
   scanner = new Scanner(db, settings);
   recognizer = new Recognizer(db, settings);
+  compressor = new Compressor({ db, thumbs });
+  compressor.on('progress', (p) => send('compress:progress', p));
+  compressor.on('finished', (job) => {
+    // Pick up new/replaced files even when watching is off.
+    const dirs = [...job.changedDirs, ...(job.mode === 'copy' ? [job.outDir] : [])];
+    for (const f of db.listFolders()) if (dirs.some((d) => isInside(d, f.path))) scanner.scanFolder(f.id);
+  });
   recognizer.on('progress', (p) => send('ai:progress', p));
   recognizer.on('changed', () => send('library:changed'));
   nativeTheme.themeSource = settings().theme;
@@ -522,6 +531,31 @@ function registerIpc() {
     recognizer.deleteAll();
     send('library:changed');
   });
+  const compressDir = () => db.getSetting('compressDir', null) || process.env.PHOTOBOT_COMPRESS_DIR || path.join(app.getPath('pictures'), 'Photobot compressed');
+  handle('compress:info', () => ({ outDir: compressDir(), video: !!ffmpegPath(), levels: LEVELS, status: compressor.status() }));
+  handle('compress:chooseDir', async () => {
+    // The output folder is only ever chosen in the system dialog, never sent by the window.
+    const r = await dialog.showOpenDialog(win, { title: 'Save compressed copies to…', defaultPath: compressDir(), properties: ['openDirectory', 'createDirectory'] });
+    if (r.canceled || !r.filePaths[0]) return compressDir();
+    db.setSetting('compressDir', path.resolve(r.filePaths[0]));
+    return compressDir();
+  });
+  handle('compress:start', async (ids, level, mode) => {
+    const list = v.ids(ids, 100000);
+    const lv = v.oneOf(level, Object.keys(LEVELS));
+    const md = v.oneOf(mode, ['copy', 'replace']);
+    if (md === 'replace') {
+      const { response } = await dialog.showMessageBox(win, {
+        type: 'warning', buttons: ['Compress and replace', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Replace originals?',
+        message: `Replace ${list.length === 1 ? 'this original' : `${list.length} originals`} with compressed versions?`,
+        detail: 'Each original is moved to the Recycle Bin only after its compressed version has been saved. Files that would not get smaller are left as they are.',
+      });
+      if (response !== 0) return null;
+    }
+    return compressor.start({ ids: list, level: lv, mode: md, outDir: compressDir() });
+  });
+  handle('compress:cancel', () => compressor.cancel());
+  handle('compress:openDir', () => shell.openPath(compressDir()));
   handle('install:check', () => installCheck(db.getSetting('installedVersion', null), false));
   handle('install:last', () => db.getSetting('installCheck', null));
   handle('app:log', (msg) => {

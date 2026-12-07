@@ -137,6 +137,9 @@ function run(exePath, { env = {}, args = [], ms = 12000, until = null } = {}) {
     console.error(e);
     process.exitCode = 1;
   } finally {
-    fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 5 });
+    // Killed child processes can still be writing their profile for a moment; cleanup is best-effort.
+    setTimeout(() => {
+      try { fs.rmSync(TMP, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (e) { console.warn('  note - temp folder left behind:', e.code); }
+    }, 1500);
   }
 })();

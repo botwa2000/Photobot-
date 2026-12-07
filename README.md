@@ -24,6 +24,15 @@ On first start Photobot adds **`D:\Pictures`** automatically (if that folder exi
 - **Places**: built from the GPS data in photos and videos, and looked up offline. Grouped by country and city.
 - **Tags**: imports keywords saved in your files. You can add your own one at a time or in bulk.
 - **Actions**: rotate many photos at once, print (one photo per page, Windows print dialog), copy a picture to paste anywhere, and **Edit with…** Paint, Paint.NET, GIMP, Photoshop and other installed editors, the default app, or any app you choose.
+- **Compress** (select photos/videos → *Compress*, or Edit → Compress…): three levels, with the expected size shown before you start.
+
+  | Level | Photos | Videos | Typical saving |
+  |---|---|---|---|
+  | **High quality** | up to 4096 px, JPEG 90% | H.264 CRF 23, keeps resolution up to 4K | 40–60% |
+  | **Medium** | up to 2560 px, JPEG 80% | H.264 CRF 27, up to 1080p | 70–85% |
+  | **Small files** | up to 1600 px, JPEG 65% | H.264 CRF 31, up to 720p | 85–95% |
+
+  By default the compressed copies go to `Pictures\Photobot compressed` (you can change the folder), and the originals are left as they are. **Replace the originals** saves disk space: each original goes to the Recycle Bin, but only after its smaller version has been written. Date taken, GPS place, camera, tags and people are written into the new files, and file dates are kept. A file that wouldn't get at least 5% smaller is skipped. Videos are converted with the bundled FFmpeg at low priority, and you can stop at any time.
 - **Timeline**: hover over the year bar on the right to see every month and the date under the pointer (the exact day in Days view), then click or drag to jump. The date bar at the top opens a calendar where days with photos are highlighted.
 - **Face recognition & smart tags** (optional, off by default, Settings): finds faces on your PC and groups the same person under "Who is this?". Name them once and their photos are tagged, and new photos are recognised automatically. It also suggests tags like *dog*, *car*, *cake* or *boat*. Everything runs offline, with a graphics card when available. "Delete face data" removes it all.
 - **Folders**: scans all subfolders, notices new, changed and deleted files while running, handles drives that are unplugged, and lets you choose which file types to include.
@@ -39,7 +48,7 @@ To check a download before you run it, compare its hash with `SHA256SUMS.txt` fr
 
 ### Privacy
 
-Photobot never uploads anything and never changes, moves or renames your files. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything.
+Photobot never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything.
 
 ### Keyboard
 

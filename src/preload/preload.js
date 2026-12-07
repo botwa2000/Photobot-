@@ -51,10 +51,15 @@ contextBridge.exposeInMainWorld('photobot', {
   log: invoke('app:log'),
   diagnostics: invoke('app:diagnostics'),
   installCheck: invoke('install:check'),
+  compressInfo: invoke('compress:info'),
+  compressChooseDir: invoke('compress:chooseDir'),
+  compressStart: invoke('compress:start'),
+  compressCancel: invoke('compress:cancel'),
+  compressOpenDir: invoke('compress:openDir'),
   installLast: invoke('install:last'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
-    if (!['scan:progress', 'library:changed', 'ai:progress', 'install:checked'].includes(channel)) return () => {};
+    if (!['scan:progress', 'library:changed', 'ai:progress', 'install:checked', 'compress:progress'].includes(channel)) return () => {};
     const listener = (_e, payload) => fn(payload);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);

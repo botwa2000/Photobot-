@@ -73,6 +73,8 @@ export async function showEditMenu(anchor, item, opts) {
     ...(list.length ? ['sep'] : []),
     { label: 'Default app', icon: 'external', run: run('default') },
     { label: 'Choose another app…', icon: 'grid', run: run('choose') },
+    'sep',
+    { label: 'Compress…', icon: 'compress', run: () => import('./compress-ui.js').then((m) => m.openCompress([item])) },
   ], opts);
 }
 

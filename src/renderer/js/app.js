@@ -4,6 +4,7 @@ import { Grid } from './grid.js';
 import { Timeline } from './timeline.js';
 import { Viewer } from './viewer.js';
 import { showEditMenu, copyOne, printItems } from './menu.js';
+import { openCompress } from './compress-ui.js';
 import { renderPeople, renderPlaces, renderTags, renderFolders, renderSettings } from './pages.js';
 
 const emptyFilter = () => ({ kinds: [], fav: false, tags: [], people: [], places: [], cameras: [], from: '', to: '', text: '', year: null, folderId: null });
@@ -533,6 +534,10 @@ $('#sel-rotate').addEventListener('click', async () => {
   for (const it of selectedItems()) it.rotation = ((it.rotation || 0) + 90) % 360;
   grid.refresh();
 });
+$('#sel-compress').addEventListener('click', () => openCompress(selectedItems(), () => {
+  grid.clearSelection();
+  loadLibrary();
+}));
 $('#sel-print').addEventListener('click', () => printItems(selectedItems().filter((it) => it.kind === 'photo').map((it) => it.id)));
 $('#sel-copy').addEventListener('click', () => {
   const [it] = selectedItems();

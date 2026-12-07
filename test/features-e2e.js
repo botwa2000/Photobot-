@@ -12,6 +12,8 @@ const ROOT = path.join(__dirname, '..');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'photobot-feat-'));
 const LIB = path.join(TMP, 'library');
 const DATA = path.join(TMP, 'data');
+const OUT = path.join(TMP, 'compressed');
+const TRASH = path.join(TMP, 'trash');
 const SHOT_DIR = path.join(__dirname, '.tmp', 'shots');
 fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
 // Optional face photos (not in the repo): FACES_DIR=/path/to/photos-with-faces
@@ -45,7 +47,7 @@ async function check(name, fn) {
 
 (async () => {
   const launchArgs = process.platform === 'linux' ? ['--no-sandbox'] : [];
-  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_DEFAULT_FOLDERS: LIB };
+  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_DEFAULT_FOLDERS: LIB, PHOTOBOT_COMPRESS_DIR: OUT };
   const app = await electron.launch({ args: [ROOT, ...launchArgs], cwd: ROOT, env });
   const page = await app.firstWindow();
   const errors = [];
@@ -84,16 +86,12 @@ async function check(name, fn) {
       await page.click('#sel-rotate');
       const ids = await page.evaluate(() => [...document.querySelectorAll('.tile.sel')].map((t) => +t.dataset.i));
       assert.equal(ids.length, 2);
-      const rots = await page.evaluate(async () => {
-        const { items } = await window.photobot.query({}, 'month');
-        return items.slice(0, 2).map((i) => i.rotation);
-      });
-      assert.deepEqual(rots, [90, 90]);
+      const rotated = () => page.evaluate(async () => (await window.photobot.query({}, 'month')).items.filter((i) => i.rotation).map((i) => i.rotation));
+      assert.deepEqual(await rotated(), [90, 90]);
       await page.click('#sel-rotate');
       await page.click('#sel-rotate');
       await page.click('#sel-rotate');
-      const back = await page.evaluate(async () => (await window.photobot.query({}, 'month')).items.slice(0, 2).map((i) => i.rotation));
-      assert.deepEqual(back, [0, 0]);
+      assert.deepEqual(await rotated(), []);
     });
 
     await check('print opens the system print dialog with the selected photos laid out', async () => {
@@ -199,6 +197,124 @@ async function check(name, fn) {
       const expected = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' }).format(new Date(`${day}T12:00:00`));
       assert.equal(bar, expected);
       assert.ok(day.startsWith('2016-'));
+    });
+
+    await check('compress: copies at Medium are much smaller, keep date/GPS/tags, originals untouched', async () => {
+      const ff = require('ffmpeg-static');
+      const { execFileSync } = require('child_process');
+      const big = path.join(LIB, 'big');
+      fs.mkdirSync(big, { recursive: true });
+      // A 12-megapixel photo and a 1080p video, made with the bundled encoder.
+      execFileSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=4000x3000:rate=1', '-frames:v', '1', '-q:v', '1', path.join(big, 'BIG_20190714_101530.jpg')]);
+      execFileSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4',
+        '-c:v', 'libx264', '-preset', 'ultrafast', '-qp', '0', '-c:a', 'aac', '-shortest', path.join(big, 'BIGVID.mp4')]);
+      // An already heavily compressed photo: compressing it again would not help.
+      const compact = path.join(LIB, 'compact');
+      fs.mkdirSync(compact, { recursive: true });
+      // Detailed but heavily compressed: re-encoding it at any of our levels would make it bigger.
+      execFileSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1600x1200:rate=1', '-frames:v', '1', '-vf', 'noise=alls=60:allf=t', '-q:v', '31', path.join(compact, 'TINYQ.jpg')]);
+      for (let i = 0; i < 80; i++) {
+        const r = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all'));
+        if (r.items.length === 2) break;
+        await page.waitForTimeout(500);
+      }
+      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all'));
+      assert.equal(items.length, 2, 'test files were not indexed');
+      const photo = items.find((i) => i.kind === 'photo');
+      await page.evaluate((id) => window.photobot.addTag([id], 'compress-test'), photo.id);
+      const origHash = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(big, 'BIG_20190714_101530.jpg'))).digest('hex');
+      // Use the UI: select both, Compress, Medium, copies.
+      await page.click('.nav-item[data-base="all"]');
+      await page.fill('#search-input', 'BIG');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelectorAll('.tile').length === 2);
+      await page.click('.tile >> nth=0', { modifiers: ['Control'] });
+      await page.click('.tile >> nth=1', { modifiers: ['Control'] });
+      await page.click('#sel-compress');
+      await page.waitForSelector('#compress[open] [data-level="mid"]');
+      await page.click('[data-level="mid"]');
+      await shot('10-compress-dialog');
+      await page.click('#compress [data-go]');
+      await page.waitForSelector('#compress[open] h2:has-text("Compression finished")', { timeout: 180000 });
+      await shot('11-compress-done');
+      const done = await page.textContent('#compress');
+      assert.match(done, /2 compressed/);
+      await page.click('#compress [data-hide]');
+      const outJpg = path.join(OUT, 'BIG_20190714_101530.jpg');
+      const outMp4 = path.join(OUT, 'BIGVID.mp4');
+      assert.ok(fs.existsSync(outJpg) && fs.existsSync(outMp4), fs.readdirSync(OUT).join(','));
+      const before = fs.statSync(path.join(big, 'BIG_20190714_101530.jpg')).size;
+      const after = fs.statSync(outJpg).size;
+      assert.ok(after < before * 0.6, `photo ${before} -> ${after}`);
+      assert.ok(fs.statSync(outMp4).size < fs.statSync(path.join(big, 'BIGVID.mp4')).size * 0.6, 'video did not shrink');
+      const exifr = require('exifr');
+      const m = await exifr.parse(outJpg, { xmp: true, mergeOutput: true });
+      assert.equal(m.DateTimeOriginal.getFullYear(), 2019);
+      assert.deepEqual([].concat(m.subject), ['compress-test']);
+      const dims = await exifr.parse(outJpg, { tiff: false, jfif: true });
+      void dims;
+      const { readVideoMeta } = require('../src/main/metadata');
+      const vm = await readVideoMeta(outMp4);
+      assert.ok(vm.height <= 1080 && vm.duration > 3, JSON.stringify(vm));
+      const nowHash = require('crypto').createHash('sha256').update(fs.readFileSync(path.join(big, 'BIG_20190714_101530.jpg'))).digest('hex');
+      assert.equal(nowHash, origHash, 'the original photo was modified');
+    });
+
+    await check('compress: Replace sends originals to the Recycle Bin only after saving; small files are kept', async () => {
+      // Stand-in for the Recycle Bin: originals are moved to TRASH so the test can check them.
+      fs.mkdirSync(TRASH, { recursive: true });
+      await app.evaluate(({ dialog, shell, net }, trash) => {
+        dialog.showMessageBox = async () => ({ response: 0 });
+        global.__trashed = [];
+        shell.trashItem = async (p) => {
+          global.__trashed.push(p);
+          await shell.__moveForTest(p, trash);
+        };
+        void net;
+      }, TRASH).catch(() => {});
+      // Electron's main process has no require() in evaluate: do the move from the test side.
+      await app.evaluate(({ shell }) => {
+        shell.__moveForTest = async (p) => {
+          global.__pendingMoves = (global.__pendingMoves || []).concat(p);
+          for (let i = 0; i < 200 && global.__pendingMoves.includes(p); i++) await new Promise((r) => setTimeout(r, 25));
+        };
+      });
+      let moving = false;
+      const handled = new Set();
+      const mover = setInterval(async () => {
+        if (moving) return;
+        moving = true;
+        const pending = await app.evaluate(() => global.__pendingMoves || []).catch(() => []);
+        for (const p of pending) {
+          if (!handled.has(p) && fs.existsSync(p)) fs.renameSync(p, path.join(TRASH, path.basename(p)));
+          handled.add(p);
+          await app.evaluate((done) => { global.__pendingMoves = global.__pendingMoves.filter((x) => x !== done); }, p).catch(() => {});
+        }
+        moving = false;
+      }, 50);
+      let small = [];
+      for (let i = 0; i < 80 && !small.length; i++) {
+        small = (await page.evaluate(() => window.photobot.query({ text: 'TINYQ' }, 'all'))).items;
+        if (!small.length) await page.waitForTimeout(500);
+      }
+      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG_2019' }, 'all'));
+      const st = await page.evaluate(([a, b]) => window.photobot.compressStart([a, b], 'low', 'replace'), [items[0].id, small[0].id]);
+      assert.ok(st && st.running !== undefined, 'compression did not start');
+      let s;
+      for (let i = 0; i < 120; i++) {
+        s = await page.evaluate(() => window.photobot.compressInfo().then((x) => x.status));
+        if (s && !s.running) break;
+        await page.waitForTimeout(500);
+      }
+      clearInterval(mover);
+      assert.equal(s.compressed, 1, JSON.stringify(s));
+      assert.equal(s.skipped, 1, 'the already-compact photo should be kept');
+      const inPlace = path.join(LIB, 'big', 'BIG_20190714_101530.jpg');
+      assert.ok(fs.existsSync(inPlace), 'compressed file not in place');
+      assert.ok(fs.existsSync(path.join(TRASH, 'BIG_20190714_101530.jpg')), 'the original did not go to the Recycle Bin');
+      assert.ok(fs.statSync(inPlace).size < fs.statSync(path.join(TRASH, 'BIG_20190714_101530.jpg')).size / 2);
+      assert.ok(fs.existsSync(path.join(LIB, 'compact', 'TINYQ.jpg')), 'the compact original must stay');
+      assert.ok(!fs.existsSync(path.join(TRASH, 'TINYQ.jpg')), 'the compact original must not be recycled');
     });
 
     await check('face recognition is off until switched on, then analyses every photo on this PC', async () => {

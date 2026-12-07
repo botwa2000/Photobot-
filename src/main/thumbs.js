@@ -74,7 +74,7 @@ class SandboxedDecoder {
     return this.ready;
   }
 
-  async decode(id, size, format = 'jpeg') {
+  async decode(id, size, format = 'jpeg', quality = 0.84) {
     await this.start();
     const win = this.win;
     if (!win || win.isDestroyed()) return null;
@@ -87,7 +87,7 @@ class SandboxedDecoder {
         if (this.win === win) this.win = null;
       }, JOB_TIMEOUT_MS);
       this.jobs.set(jobId, { resolve, timer });
-      win.webContents.send('thumb:job', { jobId, id, size, format });
+      win.webContents.send('thumb:job', { jobId, id, size, format, quality });
     });
   }
 
