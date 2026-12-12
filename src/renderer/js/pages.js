@@ -331,8 +331,9 @@ export async function renderSettings(el) {
       return renderSettings(el);
     }
     if (e.target.closest('[data-open-data]')) api.openDataDir();
-    const sm = e.target.closest('[data-smart]');
-    if (sm) {
+    // The whole row works, not just the small switch (as in Windows Settings).
+    const sm = e.target.closest('[data-smart]') || (e.target.closest('.switch-row') && el.querySelector('[data-smart]'));
+    if (sm && !sm.disabled) {
       const on = sm.getAttribute('aria-checked') !== 'true';
       // Flip at once so the click is visibly taken, then confirm with the app.
       sm.setAttribute('aria-checked', on);

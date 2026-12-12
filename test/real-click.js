@@ -194,6 +194,14 @@ async function until(check, ms, every = 100) {
     else if (swMs > LIMIT_SWITCH_MS) fail(`the face-recognition switch reacted only after ${swMs} ms (limit ${LIMIT_SWITCH_MS} ms)`);
     else pass(`face-recognition switch saved ${swMs} ms after a real click`);
 
+    // Clicking the row's text works too (as in Windows Settings): turns it back.
+    const afterOn = smartSaved();
+    const lbl = ui('click', { Name: 'Recognise people and suggest tags', Type: 'Text' });
+    log('click switch label', JSON.stringify(lbl));
+    const lblMs = await until(() => smartSaved() !== afterOn, 15000);
+    if (lblMs === null) fail('clicking the text next to the switch did nothing');
+    else pass(`clicking the text next to the switch toggled it in ${lblMs} ms`);
+
     ui('clearclipboard');
     const dg = ui('click', { Name: 'Copy diagnostics', Type: 'Button' });
     log('click Copy diagnostics', JSON.stringify(dg));

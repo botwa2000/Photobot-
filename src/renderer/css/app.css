@@ -508,3 +508,4 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
   .brand { justify-content: center; padding: 0; }
   #nav-folders { display: none; }
 }
+.switch-row { cursor: pointer; }
