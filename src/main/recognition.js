@@ -16,6 +16,7 @@ const path = require('path');
 const { EventEmitter } = require('events');
 const { BrowserWindow, ipcMain } = require('electron');
 const { APP_ORIGIN, isTrustedFrame } = require('./security');
+const { RateMeter } = require('./rate');
 
 const VERSION = 1; // bump to re-analyse everything after model/logic changes
 const AUTO_MATCH = 0.65; // similarity to a known person needed to tag automatically (conservative)
@@ -223,6 +224,7 @@ class Recognizer extends EventEmitter {
     this.window = new AnalyzerWindow();
     this.running = false;
     this.stopRequested = false;
+    this.rate = new RateMeter(); // photos per second, timed here (see rate.js)
     this.people = new Map(); // person_id → FaceSet
     this.groups = new Map(); // grp → FaceSet
     this.nextGroup = 1;
@@ -266,13 +268,14 @@ class Recognizer extends EventEmitter {
   status() {
     const total = this.raw.prepare("SELECT COUNT(*) AS n FROM items WHERE kind = 'photo'").get().n;
     const done = this.raw.prepare("SELECT COUNT(*) AS n FROM ai_done d JOIN items i ON i.id = d.item_id WHERE d.version = ? AND i.kind = 'photo'").get(VERSION).n;
-    return { enabled: !!this.getSettings().smart, running: this.running, total, done, error: this.window.lastError || null };
+    return { enabled: !!this.getSettings().smart, running: this.running, total, done, perSec: this.running ? this.rate.perSec() : 0, error: this.window.lastError || null };
   }
 
   start() {
     if (this.running || !this.getSettings().smart) return;
     this.running = true;
     this.stopRequested = false;
+    this.rate.reset();
     this.loop().catch((e) => console.error('recognition', e.message)).finally(() => {
       this.running = false;
       this.emit('progress', this.status());
@@ -310,6 +313,7 @@ class Recognizer extends EventEmitter {
         failures = 0;
         this.window.lastError = null;
         this.store(id, res);
+        this.rate.tick();
         changed = changed || !!(res && (res.faces.length || res.objects.length));
         if (Date.now() - lastEmit > 1000) {
           this.emit('progress', this.status());

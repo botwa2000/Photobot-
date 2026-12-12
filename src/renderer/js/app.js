@@ -657,28 +657,23 @@ const refreshFoldersPage = debounce(() => {
 }, 400);
 
 let aiProgress = null;
-const aiRate = { t: 0, done: 0, perSec: 0 };
 
-/** "about 3 h 20 min left" from the measured speed. */
+/**
+ * "about 3 h 20 min left" from the speed the main process measures over the last few
+ * minutes (ai.perSec). Not timed here: a page in the background gets progress messages
+ * in bursts, which once made 6 % done read as "less than 2 min left".
+ */
 function aiEta(ai) {
-  if (!aiRate.perSec || ai.done >= ai.total) return '';
-  const sec = (ai.total - ai.done) / aiRate.perSec;
+  if (!(ai.perSec > 0) || !ai.running || ai.done >= ai.total) return '';
+  const sec = (ai.total - ai.done) / ai.perSec;
   if (sec < 90) return 'less than 2 min left';
-  const h = Math.floor(sec / 3600);
-  const m = Math.round((sec % 3600) / 60);
+  const mins = Math.round(sec / 60);
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
   return `about ${h ? `${h} h ` : ''}${m} min left`;
 }
 
 function onAiProgress(p) {
-  const now = Date.now();
-  if (aiRate.t && p.done > aiRate.done) {
-    const inst = (p.done - aiRate.done) / ((now - aiRate.t) / 1000);
-    aiRate.perSec = aiRate.perSec ? aiRate.perSec * 0.8 + inst * 0.2 : inst;
-  }
-  if (!aiRate.t || p.done !== aiRate.done) {
-    aiRate.t = now;
-    aiRate.done = p.done;
-  }
   aiProgress = p;
   updateAiCard();
   // Live text on the Settings and People pages (no full re-render needed).
