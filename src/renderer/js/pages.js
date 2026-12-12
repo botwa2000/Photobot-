@@ -269,23 +269,25 @@ export function aiText(ai) {
 }
 
 /** Opens the diagnostics window (also Ctrl+Shift+D anywhere) and copies the report. */
-export async function openDiagnostics() {
+export async function openDiagnostics(ready) {
   const dlg = document.getElementById('diag');
   const ta = document.getElementById('diag-text');
   const note = document.getElementById('diag-note');
   // Screen state is captured before this window opens, so it shows what you were looking at.
   const ui = typeof window.__photobotUiState === 'function' ? window.__photobotUiState() : '';
-  const load = async () => {
-    const r = await api.diagnostics(ui);
+  const show = (r) => {
     ta.value = r.text;
-    note.textContent = r.copied ? 'Copied to the clipboard — paste it into your message. You can also select the text below.'
-      : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.";
+    const saved = r.file ? ` It is also saved on your Desktop as "Photobot diagnostics.txt".` : '';
+    note.textContent = (r.copied ? 'Copied to the clipboard — paste it into your message.'
+      : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.") + saved;
     ta.focus();
     ta.select();
   };
+  const load = async () => show(await api.diagnostics(ui));
   document.getElementById('diag-close').onclick = () => dlg.close();
   document.getElementById('diag-copy').onclick = load;
   if (!dlg.open) dlg.showModal();
+  if (ready && typeof ready.text === 'string') return show(ready);
   ta.value = 'Collecting…';
   await load();
 }
@@ -319,7 +321,7 @@ export async function renderSettings(el) {
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
         <p class="small">Place names: GeoNames, licensed CC BY 4.0.</p>
         <div><button class="btn-outline btn-sm" data-diagnostics>${icon('copy', 14)}Copy diagnostics</button></div>
-        <p class="small">Copies version, Windows and graphics details, the app's screen state and the recent error log (no photos, names or file contents) for troubleshooting. Shortcut: Ctrl+Shift+D.</p></div>
+        <p class="small">Copies version, Windows and graphics details, the app's screen state, freezes and the recent error log (no photos, names or file contents) for troubleshooting, and saves it on your Desktop. Shortcut: Ctrl+Shift+D — it works even if the window stops responding.</p></div>
     </div>`;
   el.onclick = async (e) => {
     const th = e.target.closest('[data-theme]');

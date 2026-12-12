@@ -12,7 +12,9 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
-const { nativeImage, shell } = require('electron');
+const { shell } = require('electron');
+const { ffmpegPath } = require('./ffmpeg');
+const { shellThumbnail } = require('./os-thumbs');
 const { BROWSER_IMAGE, kindOf } = require('./metadata');
 const { withMetadata } = require('./metadata-writer');
 
@@ -24,19 +26,6 @@ const LEVELS = {
 const KEEP_IF_RATIO = 0.95; // a result must be at least 5% smaller to be kept
 const MAX_DECODE_PIXELS = 120e6;
 const VIDEO_STALL_MS = 5 * 60 * 1000;
-
-/** Path of the bundled ffmpeg (outside app.asar when packaged). */
-function ffmpegPath() {
-  let p;
-  try {
-    p = require('ffmpeg-static');
-  } catch {
-    return null;
-  }
-  if (!p) return null;
-  p = p.replace(`app.asar${path.sep}`, `app.asar.unpacked${path.sep}`);
-  return fs.existsSync(p) ? p : null;
-}
 
 function uniquePath(p) {
   if (!fs.existsSync(p)) return p;
@@ -176,10 +165,10 @@ class Compressor extends EventEmitter {
     const tooBig = it.width && it.height && it.width * it.height > MAX_DECODE_PIXELS;
     let jpeg = null;
     if (BROWSER_IMAGE.has(it.ext) && !tooBig) jpeg = await this.thumbs.decoder.decode(it.id, cfg.maxEdge, 'jpeg', cfg.quality);
-    if (!jpeg && process.platform === 'win32' && typeof nativeImage.createThumbnailFromPath === 'function') {
+    if (!jpeg) {
       // HEIC, RAW, TIFF…: rendered by Windows (as File Explorer does), then encoded here.
-      const img = await nativeImage.createThumbnailFromPath(it.path, { width: cfg.maxEdge, height: cfg.maxEdge });
-      if (img && !img.isEmpty()) jpeg = img.toJPEG(Math.round(cfg.quality * 100));
+      const img = await shellThumbnail(it.path, cfg.maxEdge);
+      if (img) jpeg = img.toJPEG(Math.round(cfg.quality * 100));
     }
     if (!jpeg) throw new Error("this photo can't be decoded");
     const meta = {

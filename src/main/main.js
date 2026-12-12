@@ -12,11 +12,15 @@ const actions = require('./actions');
 const { Recognizer } = require('./recognition');
 const { runInstallCheck } = require('./installcheck');
 const { Compressor, LEVELS, ffmpegPath } = require('./compress');
+const osThumbs = require('./os-thumbs');
+const { Watchdog } = require('./watchdog');
 
 const { v } = sec;
 
 // Tests (and power users) can point Photobot at a separate data folder.
 if (process.env.PHOTOBOT_DATA_DIR) app.setPath('userData', path.resolve(process.env.PHOTOBOT_DATA_DIR));
+// Lets the freeze watchdog read the call stack of a page that stopped answering.
+app.commandLine.appendSwitch('enable-features', 'DocumentPolicyIncludeJSCallStacksInCrashReports');
 
 // app://  serves the UI (instead of file://, checklist item 18).
 // pb://   serves thumbnails and indexed media to the UI. No fetch() support: pages
@@ -41,6 +45,8 @@ let scanner = null;
 let thumbs = null;
 let recognizer = null;
 let compressor = null;
+let watchdog = null;
+let logInfo = () => {};
 
 function settings() {
   const s = db.getSetting('settings', {});
@@ -82,6 +88,7 @@ function startLog(dataDir) {
     origError(...a);
     write('ERROR', a);
   };
+  logInfo = (msg) => write('INFO', [msg]);
   process.on('uncaughtException', (e) => write('FATAL', [e]));
   process.on('unhandledRejection', (e) => write('ERROR', ['unhandled rejection', e instanceof Error ? e : String(e)]));
   write('INFO', [`Photobot ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
@@ -92,6 +99,7 @@ function start() {
   const dataDir = app.getPath('userData');
   fs.mkdirSync(dataDir, { recursive: true, mode: 0o700 });
   startLog(dataDir);
+  osThumbs.setLogger((m) => logInfo(m));
   db = new PhotoDb(path.join(dataDir, 'photobot.db'));
   try {
     fs.chmodSync(path.join(dataDir, 'photobot.db'), 0o600);
@@ -135,6 +143,12 @@ function start() {
 
   Menu.setApplicationMenu(null);
   createWindow();
+  watchdog = new Watchdog({
+    log: (m) => logInfo(m),
+    getWindow: () => win,
+    context: () => `thumbnails ${thumbs.active} running/${thumbs.waiting.length} queued, OS thumbnails ${JSON.stringify(osThumbs.stats())}, scanning ${scanner.status().length}`,
+  });
+  watchdog.start();
 
   // First run: start with the default photo folder(s) if they exist on this PC.
   if (!db.getSetting('initialized', false)) {
@@ -212,9 +226,21 @@ function createWindow() {
   if (process.env.PHOTOBOT_SELFTEST) win.webContents.once('did-finish-load', () => selfTest(process.env.PHOTOBOT_SELFTEST).catch((e) => console.error('self-test', e)));
   win.loadURL(`${sec.APP_ORIGIN}/index.html`);
 
-  win.webContents.on('before-input-event', (_e, input) => {
+  win.webContents.on('before-input-event', (e, input) => {
     if (input.type === 'keyDown' && input.key === 'F12' && !app.isPackaged) win.webContents.toggleDevTools();
+    // Diagnostics are produced here, in the main process, so the shortcut works even if
+    // the page itself has stopped responding.
+    if (input.type === 'keyDown' && input.control && input.shift && (input.key === 'D' || input.key === 'd')) {
+      e.preventDefault();
+      diagnosticsFromShortcut().catch((err) => console.error('diagnostics', err));
+    }
   });
+  // Background Windows thumbnails pause while the person is clicking or typing.
+  win.webContents.on('input-event', (_e, input) => {
+    if (/Down|Up|Wheel|Char|Tap/.test(input.type)) osThumbs.noteInput();
+  });
+  win.webContents.on('unresponsive', () => watchdog?.record('Windows reports the window as not responding'));
+  win.webContents.on('responsive', () => watchdog?.record('window responsive again'));
   // If the window's renderer crashes, reload it rather than leaving a blank window.
   win.webContents.on('render-process-gone', (_e, details) => {
     if (details.reason !== 'clean-exit' && win && !win.isDestroyed()) setTimeout(() => win?.loadURL(`${sec.APP_ORIGIN}/index.html`), 500);
@@ -561,18 +587,11 @@ function registerIpc() {
   handle('app:log', (msg) => {
     console.error('[window]', v.str(String(msg), 4000, { allowEmpty: true }));
   });
-  handle('app:diagnostics', async (ui) => {
-    const text = `${await diagnostics()}\n--- screen state ---\n${typeof ui === 'string' ? ui.slice(0, 20000) : ''}`;
-    // Electron 45's clipboard is asynchronous: wait for it and report failures.
-    let copied = false;
-    try {
-      await clipboard.writeText(text);
-      copied = (await clipboard.readText()) === text;
-    } catch (e) {
-      console.error('copying diagnostics failed', e);
-    }
-    return { text, copied };
+  handle('app:diagnostics', async (ui) => saveDiagnostics(typeof ui === 'string' ? ui : ''));
+  ipcMain.on('ui:alive', (e) => {
+    if (sec.isTrustedFrame(e.senderFrame, [win?.webContents])) watchdog?.alive();
   });
+  handle('thumbs:cancel', () => thumbs.cancelPending());
   handle('app:info', () => ({ version: app.getVersion(), platform: process.platform, dataDir: app.getPath('userData') }));
   handle('app:openDataDir', () => shell.openPath(app.getPath('userData')));
   handle('app:clearCache', async () => {
@@ -632,6 +651,41 @@ async function selfTest(outFile) {
   app.quit();
 }
 
+/**
+ * Builds the report, copies it to the clipboard and saves it as "Photobot diagnostics.txt"
+ * on the Desktop, so it can be sent even if copying fails.
+ */
+async function saveDiagnostics(ui) {
+  const text = `${await diagnostics()}\n--- screen state ---\n${String(ui).slice(0, 20000) || '(the window did not answer)'}`;
+  // Electron 45's clipboard is asynchronous: wait for it and report failures.
+  let copied = false;
+  try {
+    await clipboard.writeText(text);
+    copied = (await clipboard.readText()) === text;
+  } catch (e) {
+    console.error('copying diagnostics failed', e);
+  }
+  let file = null;
+  try {
+    file = path.join(app.getPath('desktop'), 'Photobot diagnostics.txt');
+    await fs.promises.writeFile(file, text.replace(/\n/g, '\r\n'), 'utf8');
+  } catch (e) {
+    console.error('saving diagnostics failed', e);
+    file = null;
+  }
+  logInfo(`diagnostics created (copied=${copied}, saved=${!!file})`);
+  return { text, copied, file };
+}
+
+/** Ctrl+Shift+D: works even when the page is stuck — then the report opens in Notepad. */
+async function diagnosticsFromShortcut() {
+  const ask = win.webContents.executeJavaScript('typeof window.__photobotUiState === "function" ? window.__photobotUiState() : ""', true);
+  const ui = await Promise.race([ask.catch(() => ''), new Promise((r) => setTimeout(() => r(null), 1500))]);
+  const r = await saveDiagnostics(ui ?? '');
+  if (ui !== null && win && !win.isDestroyed()) win.webContents.send('diag:show', r);
+  else if (r.file) shell.openPath(r.file);
+}
+
 /** A support report the user can paste: versions, graphics, recognition state and recent log lines. */
 async function diagnostics() {
   const home = app.getPath('home');
@@ -666,6 +720,9 @@ async function diagnostics() {
     `Settings: smart=${s.smart} watch=${s.watch} theme=${s.theme}`,
     `Recognition: ${JSON.stringify(ai)}`,
     `Last installation check: ${JSON.stringify(db.getSetting('installCheck', null))}`,
+    `Thumbnails: ${thumbs.active} running, ${thumbs.waiting.length} queued; OS thumbnails ${JSON.stringify(osThumbs.stats())}`,
+    '--- responsiveness ---',
+    watchdog ? watchdog.summary() : '(watchdog not running)',
     '--- log ---',
     logTail,
   ].join('\n'));

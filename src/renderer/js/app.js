@@ -63,12 +63,12 @@ window.__photobotUiState = () => {
     '--- last pointer events ---', ...trace.pointer,
   ].join('\n');
 };
-document.addEventListener('keydown', (e) => {
-  if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
-    e.preventDefault();
-    import('./pages.js').then((m) => m.openDiagnostics());
-  }
-}, true);
+// Ctrl+Shift+D is handled by the main process (it works even if this page is stuck);
+// it sends the finished report here to show.
+api.on('diag:show', (r) => import('./pages.js').then((m) => m.openDiagnostics(r)));
+// Heartbeat for the freeze watchdog: if this stops while the window is in front, the
+// main process logs that the page stopped answering and where it was stuck.
+setInterval(() => api.alive(), 1000);
 window.addEventListener('unhandledrejection', (e) => reportError(e.reason?.stack || e.reason?.message || e.reason));
 
 // Paint icons declared in the static markup.
@@ -145,6 +145,8 @@ function filterChanged() {
 
 // ---------------- routing ----------------
 function go(route, base) {
+  // Thumbnails still queued for the photo grid are no longer needed once it is left.
+  if (state.route === 'library' && route !== 'library') api.thumbsCancel().catch(() => {});
   state.route = route;
   if (base) state.base = base;
   grid.clearSelection();

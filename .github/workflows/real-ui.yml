@@ -1,0 +1,46 @@
+name: Real-mouse UI test (large library)
+
+# Drives the release build from outside with the real Windows mouse cursor (UI
+# Automation + SendInput) on a ~133k-item library, the way a person uses it.
+on:
+  push:
+    branches: [main, 'repro/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-mouse:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Install (exact lockfile)
+        run: npm ci
+
+      - name: Build release app (all security fuses on)
+        run: npx electron-builder --win --x64 --dir --publish never
+
+      - name: Real-mouse test on a 133k-item library
+        timeout-minutes: 55
+        env:
+          PB_SHOTS: ${{ runner.temp }}/real-click
+        run: node test/real-click.js --exe dist/win-unpacked/Photobot.exe
+
+      - name: Upload screenshots and log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: real-click-${{ github.sha }}
+          path: ${{ runner.temp }}/real-click
+          retention-days: 14

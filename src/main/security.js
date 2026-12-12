@@ -34,6 +34,7 @@ const SECURITY_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin',
   'Cross-Origin-Resource-Policy': 'same-origin',
   'Referrer-Policy': 'no-referrer',
+  'Document-Policy': 'include-js-call-stacks-in-crash-reports',
 };
 
 /** IPC may only come from the app's own top-level page (checklist item 17). */

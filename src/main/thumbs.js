@@ -2,17 +2,21 @@
 // Thumbnail cache.
 // - Browser-native photos (JPEG, PNG, WEBP, GIF, BMP, AVIF) are decoded in a hidden,
 //   sandboxed Chromium window, never in the privileged main process.
-// - HEIC, RAW, TIFF and videos use the Windows shell thumbnailer (the same code
-//   File Explorer runs on these files, kept up to date by Windows Update and the Store).
+// - Videos: a frame grabbed by the bundled FFmpeg in a separate low-priority process.
+// - HEIC, RAW, TIFF use the Windows shell thumbnailer (the same code File Explorer runs
+//   on these files), rationed so it never holds up clicks (see os-thumbs.js).
 const fs = require('fs');
 const path = require('path');
-const { BrowserWindow, ipcMain, nativeImage } = require('electron');
+const { BrowserWindow, ipcMain } = require('electron');
+const { shellThumbnail, videoFrame } = require('./os-thumbs');
 const { APP_ORIGIN, isTrustedFrame } = require('./security');
 const { BROWSER_IMAGE } = require('./metadata');
 
 const MAX_IMAGE_BYTES = 96 * 1024 * 1024;
 const JOB_TIMEOUT_MS = 20000;
 const MAX_DECODE_PIXELS = 120e6;
+const MAX_WAITING = 300;
+const CANCELLED = Symbol('cancelled');
 
 class SandboxedDecoder {
   constructor() {
@@ -135,8 +139,8 @@ class Thumbs {
     if (this.inflight.has(out)) return this.inflight.get(out);
     const p = this.limit(() => this.make(id, it, out, size)).then((ok) => {
       this.inflight.delete(out);
-      if (!ok) this.failed.add(out);
-      return ok ? out : null;
+      if (ok === false) this.failed.add(out); // CANCELLED is not a failure: asked again later, it is made
+      return ok === true ? out : null;
     });
     this.inflight.set(out, p);
     return p;
@@ -152,13 +156,25 @@ class Thumbs {
           resolve(false);
         } finally {
           this.active--;
-          const next = this.waiting.shift();
+          const next = this.waiting.pop(); // newest first: what's on screen now
           if (next) next();
         }
       };
+      run.cancel = () => resolve(CANCELLED);
       if (this.active < 3) run();
-      else this.waiting.push(run);
+      else {
+        this.waiting.push(run);
+        // Scrolling fast queues thousands of requests; only the latest ones are still on screen.
+        while (this.waiting.length > MAX_WAITING) this.waiting.shift().cancel();
+      }
     });
+  }
+
+  /** Drops queued (not yet started) thumbnail jobs, e.g. when the photo grid is left. */
+  cancelPending() {
+    const n = this.waiting.length;
+    for (const run of this.waiting.splice(0)) run.cancel();
+    return n;
   }
 
   async make(id, it, out, size) {
@@ -167,13 +183,10 @@ class Thumbs {
     if (it.kind === 'photo' && BROWSER_IMAGE.has(it.ext) && !tooBig) {
       jpeg = await this.decoder.decode(id, size);
     }
-    if (!jpeg && process.platform === 'win32' && typeof nativeImage.createThumbnailFromPath === 'function') {
-      try {
-        const img = await nativeImage.createThumbnailFromPath(it.path, { width: size, height: size });
-        if (img && !img.isEmpty()) jpeg = img.toJPEG(84);
-      } catch {
-        jpeg = null;
-      }
+    if (!jpeg && it.kind === 'video') jpeg = await videoFrame(it.path, size);
+    if (!jpeg) {
+      const img = await shellThumbnail(it.path, size);
+      if (img) jpeg = img.toJPEG(84);
     }
     if (!jpeg) return false;
     await fs.promises.mkdir(path.dirname(out), { recursive: true });
@@ -221,15 +234,8 @@ class Thumbs {
       const png = await this.decoder.decode(id, size, 'png');
       if (png) return png;
     }
-    if (process.platform === 'win32' && typeof nativeImage.createThumbnailFromPath === 'function') {
-      try {
-        const img = await nativeImage.createThumbnailFromPath(it.path, { width: size, height: size });
-        if (img && !img.isEmpty()) return img.toPNG();
-      } catch {
-        /* no OS thumbnailer for this file */
-      }
-    }
-    return null;
+    const img = await shellThumbnail(it.path, size);
+    return img ? img.toPNG() : null;
   }
 
   stop() {
