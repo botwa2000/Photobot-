@@ -154,13 +154,13 @@ async function until(check, ms, every = 100) {
 
     // Like a person browsing: open Videos and scroll through them, which asks Windows
     // for many video thumbnails.
-    log('click Videos', JSON.stringify(ui('click', { Name: 'Videos' })));
+    log('click Videos', JSON.stringify(ui('click', { Name: 'Videos', Type: 'Button' })));
     await wait(1500);
     ui('wheel', { Name: 'Photos', Count: 40 });
     shot('videos-scrolled');
 
     // Open Settings and turn face recognition on.
-    const nav = ui('click', { Name: 'Settings' });
+    const nav = ui('click', { Name: 'Settings', Type: 'Button' });
     log('click Settings', JSON.stringify(nav));
     const navMs = await until(() => {
       try {
@@ -175,8 +175,18 @@ async function until(check, ms, every = 100) {
     else pass(`Settings opened ${navMs} ms after the click`);
 
     const before = smartSaved();
-    const sw = ui('click', { Name: 'Recognise people and suggest tags' });
+    const SWITCH = { Name: 'Recognise people and suggest tags', Type: 'Button|CheckBox' };
+    const sw = ui('click', SWITCH);
     log('click switch', JSON.stringify(sw));
+    // What a person sees: the switch itself moving (read through UI Automation).
+    const seenMs = await until(() => {
+      try {
+        return ui('find', SWITCH).toggle !== sw.toggle;
+      } catch {
+        return false;
+      }
+    }, 60000, 200);
+    log(`switch visibly ${seenMs === null ? 'did NOT move' : `moved after ${seenMs} ms`} (was ${sw.toggle})`);
     const swMs = await until(() => smartSaved() !== before, 60000);
     await wait(500);
     shot('after-switch');
@@ -185,7 +195,7 @@ async function until(check, ms, every = 100) {
     else pass(`face-recognition switch saved ${swMs} ms after a real click`);
 
     ui('clearclipboard');
-    const dg = ui('click', { Name: 'Copy diagnostics' });
+    const dg = ui('click', { Name: 'Copy diagnostics', Type: 'Button' });
     log('click Copy diagnostics', JSON.stringify(dg));
     const dgMs = await until(() => ui('clipboard').chars > 100, 60000, 300);
     shot('after-diagnostics');
@@ -201,6 +211,12 @@ async function until(check, ms, every = 100) {
       if (fs.existsSync(logFile)) fs.copyFileSync(logFile, path.join(SHOTS, 'photobot.log'));
     } catch {
       /* ignore */
+    }
+    try {
+      const logFile = path.join(DATA, 'photobot.log');
+      console.log('\n--- end of photobot.log ---\n' + fs.readFileSync(logFile, 'utf8').split('\n').slice(-60).join('\n'));
+    } catch {
+      /* no log */
     }
     if (app) app.kill();
     fs.writeFileSync(path.join(SHOTS, 'result.json'), JSON.stringify(results, null, 1));

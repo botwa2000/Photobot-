@@ -16,7 +16,8 @@ param(
   [Parameter(Mandatory = $true)][string]$Action,
   [string]$Name = '',
   [string]$Path = '',
-  [int]$Count = 1
+  [int]$Count = 1,
+  [string]$Type = ''
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
@@ -59,6 +60,12 @@ function Find-Control([string]$name) {
       if (-not $n) { continue }
       if ($n -eq $name -or $n -like "$name *" -or $n -like "$name") {
         $r = $e.Current.BoundingRectangle
+        if ($Type -and $e.Current.ControlType.ProgrammaticName -notmatch "^ControlType\.($Type)$") { continue }
+        if ($e.Current.IsOffscreen) {
+          # Below the visible part of the page: scroll it into view like a person would.
+          try { $e.GetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern).ScrollIntoView(); Start-Sleep -Milliseconds 400 } catch { }
+          $r = $e.Current.BoundingRectangle
+        }
         if ($r.Width -gt 0 -and $r.Height -gt 0 -and -not $e.Current.IsOffscreen) {
           if (-not $best -or $n -eq $name) { $best = $e }
           if ($n -eq $name) { break }
@@ -71,16 +78,19 @@ function Find-Control([string]$name) {
   throw "Control '$name' not found"
 }
 
+function Toggle-Of($e) {
+  try { return [string]$e.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern).Current.ToggleState } catch { return '' }
+}
 function Rect-Of($e) {
   $r = $e.Current.BoundingRectangle
-  @{ name = $e.Current.Name; type = $e.Current.ControlType.ProgrammaticName; x = [int]($r.X + $r.Width / 2); y = [int]($r.Y + $r.Height / 2); w = [int]$r.Width; h = [int]$r.Height }
+  @{ name = $e.Current.Name; type = $e.Current.ControlType.ProgrammaticName; x = [int]($r.X + $r.Width / 2); y = [int]($r.Y + $r.Height / 2); w = [int]$r.Width; h = [int]$r.Height; toggle = (Toggle-Of $e) }
 }
 
 switch ($Action) {
   'front' {
     $w = Get-MainWindow
     $h = [IntPtr]$w.Current.NativeWindowHandle
-    [Native]::ShowWindow($h, 9) | Out-Null
+    [Native]::ShowWindow($h, 3) | Out-Null  # maximized, as most people use it
     [Native]::SetForegroundWindow($h) | Out-Null
     $r = $w.Current.BoundingRectangle
     Out-Json @{ ok = $true; x = $r.X; y = $r.Y; w = $r.Width; h = $r.Height }
