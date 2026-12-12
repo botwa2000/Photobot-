@@ -50,6 +50,10 @@ To check a download before you run it, compare its hash with `SHA256SUMS.txt` fr
 
 Photobot never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything.
 
+### Troubleshooting
+
+Press **Ctrl+Shift+D** at any time, even if the window seems stuck. It copies a diagnostics report and saves it on your Desktop as `Photobot diagnostics.txt`. Photobot also records in its log when the window stops responding, and why.
+
 ### Keyboard
 
 `← →` previous/next · `F` favorite · `R` rotate · `Ctrl+C` copy · `Ctrl+P` print · `I` info panel · `S` slideshow · `Del` delete · `+ − 0` zoom · `Esc` back · `Ctrl+K` search · `Ctrl+A` select all · Ctrl/Shift-click to select several.

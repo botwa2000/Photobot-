@@ -1,7 +1,7 @@
 {
   "name": "photobot",
   "productName": "Photobot",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Photobot \u2014 a private photo & video gallery for Windows",
   "author": "Photobot",
   "private": true,
