@@ -630,6 +630,10 @@ async function selfTest(outFile) {
     await js(`window.__selftestErrors = []; addEventListener('error', (e) => __selftestErrors.push(String(e.message))); addEventListener('unhandledrejection', (e) => __selftestErrors.push(String(e.reason && (e.reason.stack || e.reason.message) || e.reason)));`);
     step('open settings', await clickAt('.nav-item[data-route="settings"]'));
     await wait(2500);
+    // Light/Dark put data-theme on <html>; 0.3-0.4.2 then treated every Settings click as
+    // a theme click. Test with Dark chosen, as many people have it.
+    step('choose dark theme', await clickAt('.chip[data-set-theme="dark"]'));
+    await wait(1500);
     step('settings shown', { switchState: await js(`document.querySelector('[data-smart]')?.getAttribute('aria-checked') ?? 'missing'`), status: await js(`document.querySelector('#ai-status')?.textContent`) });
     step('click switch', await clickAt('[data-smart]'));
     for (const ms of [300, 3000, 10000]) {

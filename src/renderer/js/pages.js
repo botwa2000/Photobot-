@@ -299,7 +299,7 @@ export async function renderSettings(el) {
     <div class="page-head"><h1>Settings</h1></div>
     <div class="cards2">
       <div class="info-card"><h2>Appearance</h2>
-        <div class="chips">${themes.map(([k, l]) => `<button class="chip" aria-pressed="${s.theme === k}" data-theme="${k}"><span>${l}</span></button>`).join('')}</div></div>
+        <div class="chips">${themes.map(([k, l]) => `<button class="chip" aria-pressed="${s.theme === k}" data-set-theme="${k}"><span>${l}</span></button>`).join('')}</div></div>
       <div class="info-card"><h2>Library</h2>
         <p>${num(stats.photos)} photos · ${num(stats.videos)} videos · ${num(stats.favorites)} favorites</p>
         <p class="small" style="word-break:break-all">Index and thumbnails are stored in ${esc(info.dataDir)}</p>
@@ -324,15 +324,19 @@ export async function renderSettings(el) {
         <p class="small">Copies version, Windows and graphics details, the app's screen state, freezes and the recent error log (no photos, names or file contents) for troubleshooting, and saves it on your Desktop. Shortcut: Ctrl+Shift+D — it works even if the window stops responding.</p></div>
     </div>`;
   el.onclick = async (e) => {
-    const th = e.target.closest('[data-theme]');
+    // Only controls on this page count. <html> carries data-theme when Light or Dark is
+    // chosen, so an unscoped closest() would match it for every click (the 0.3-0.4.2 bug
+    // where the switch and Copy diagnostics did nothing).
+    const hit = (sel) => { const t = e.target.closest(sel); return t && el.contains(t) ? t : null; };
+    const th = hit('[data-set-theme]');
     if (th) {
-      await api.setSettings({ theme: th.dataset.theme });
-      applyTheme(th.dataset.theme);
+      await api.setSettings({ theme: th.dataset.setTheme });
+      applyTheme(th.dataset.setTheme);
       return renderSettings(el);
     }
-    if (e.target.closest('[data-open-data]')) api.openDataDir();
+    if (hit('[data-open-data]')) api.openDataDir();
     // The whole row works, not just the small switch (as in Windows Settings).
-    const sm = e.target.closest('[data-smart]') || (e.target.closest('.switch-row') && el.querySelector('[data-smart]'));
+    const sm = hit('[data-smart]') || (hit('.switch-row') && el.querySelector('[data-smart]'));
     if (sm && !sm.disabled) {
       const on = sm.getAttribute('aria-checked') !== 'true';
       // Flip at once so the click is visibly taken, then confirm with the app.
@@ -356,7 +360,7 @@ export async function renderSettings(el) {
         return;
       }
     }
-    const ic = e.target.closest('[data-install-check]');
+    const ic = hit('[data-install-check]');
     if (ic) {
       ic.disabled = true;
       ic.textContent = 'Checking…';
@@ -364,16 +368,16 @@ export async function renderSettings(el) {
       toast(r && r.ok ? 'Installation check passed ✓' : 'The installation check found problems');
       return renderSettings(el);
     }
-    if (e.target.closest('[data-diagnostics]')) {
+    if (hit('[data-diagnostics]')) {
       openDiagnostics();
       return;
     }
-    if (e.target.closest('[data-ai-retry]')) {
+    if (hit('[data-ai-retry]')) {
       await api.aiRetry();
       toast('Trying again…');
       return renderSettings(el);
     }
-    if (e.target.closest('[data-ai-delete]')) {
+    if (hit('[data-ai-delete]')) {
       const ok = await confirmBox({ title: 'Delete face data?', ok: 'Delete', danger: true,
         message: 'All detected faces, face prints and automatic tags are removed, and so are people tagged only by face recognition. Names you typed yourself or that are saved in your photos stay.' });
       if (!ok) return;
@@ -382,7 +386,7 @@ export async function renderSettings(el) {
       toast('Face data deleted');
       return renderSettings(el);
     }
-    if (e.target.closest('[data-clear-cache]')) {
+    if (hit('[data-clear-cache]')) {
       await api.clearCache();
       toast('Thumbnail cache cleared');
     }

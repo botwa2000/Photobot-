@@ -317,11 +317,26 @@ async function check(name, fn) {
       assert.ok(!fs.existsSync(path.join(TRASH, 'TINYQ.jpg')), 'the compact original must not be recycled');
     });
 
+    await check('with the Dark theme chosen, Settings buttons still work (0.4.1 regression)', async () => {
+      // <html data-theme="dark"> once made every Settings click count as "set the theme".
+      await page.click('.nav-item[data-route="settings"]');
+      await page.click('#view-page .chip:has-text("Dark")');
+      await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
+      await page.waitForSelector('#view-page .chip[aria-pressed="true"]:has-text("Dark")');
+      await page.click('[data-diagnostics]');
+      await page.waitForSelector('#diag[open]', { timeout: 5000 });
+      await page.waitForFunction(() => document.querySelector('#diag-text').value.startsWith('Photobot'), null, { timeout: 15000 });
+      await page.click('#diag-close');
+      await page.waitForFunction(() => !document.querySelector('#diag[open]'));
+    });
+
     await check('face recognition is off until switched on, then analyses every photo on this PC', async () => {
       let st = await page.evaluate(() => window.photobot.aiStatus());
       assert.equal(st.enabled, false, 'must be opt-in');
       await page.click('.nav-item[data-route="settings"]');
+      // Still on the Dark theme from the check above: the switch must react at once.
       await page.click('[data-smart]');
+      await page.waitForFunction(() => document.querySelector('[data-smart]')?.getAttribute('aria-checked') === 'true', null, { timeout: 2000 });
       for (let i = 0; i < 600; i++) {
         st = await page.evaluate(() => window.photobot.aiStatus());
         if (st.done >= st.total && !st.running) break;

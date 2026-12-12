@@ -220,13 +220,13 @@ async function check(name, fn) {
 
     await check('dark theme', async () => {
       await page.click('.nav-item[data-route="settings"]');
-      await page.click('.chip[data-theme="dark"]');
+      await page.click('.chip[data-set-theme="dark"]');
       await page.waitForFunction(() => getComputedStyle(document.body).backgroundColor === 'rgb(17, 20, 24)');
       await page.click('.nav-item[data-base="all"]');
       await page.waitForFunction(() => document.querySelectorAll('.tile img.loaded, .tile video').length >= 3);
       await shot('15-dark');
       await page.click('.nav-item[data-route="settings"]');
-      await page.click('.chip[data-theme="system"]');
+      await page.click('.chip[data-set-theme="system"]');
     });
 
     await check('no script errors', async () => {
