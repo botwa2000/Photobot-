@@ -134,7 +134,7 @@ async function check(name, fn) {
         await page.waitForTimeout(200);
       }
       assert.equal(s.total, EXPECTED);
-      const r = await page.evaluate(() => window.photobot.query({ text: 'OUTSIDE_SECRET' }, 'all'));
+      const r = await page.evaluate(() => window.photobot.query({ text: 'OUTSIDE_SECRET' }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
       assert.equal(r.items.length, 0, 'file behind a link outside the library was indexed');
     });
 
@@ -204,7 +204,7 @@ async function check(name, fn) {
       assert.ok(await rejects("(a) => a.setSettings({ theme: 'x' })"));
       assert.ok(await rejects("(a) => a.setSettings({ types: { exe: true } })"));
       // SQL-like text is just text.
-      const r = await page.evaluate(() => window.photobot.query({ text: "' OR 1=1 --" }, 'all'));
+      const r = await page.evaluate(() => window.photobot.query({ text: "' OR 1=1 --" }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
       assert.equal(r.items.length, 0);
       assert.equal((await stats()).total, EXPECTED);
     });

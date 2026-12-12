@@ -86,7 +86,7 @@ async function check(name, fn) {
       await page.click('#sel-rotate');
       const ids = await page.evaluate(() => [...document.querySelectorAll('.tile.sel')].map((t) => +t.dataset.i));
       assert.equal(ids.length, 2);
-      const rotated = () => page.evaluate(async () => (await window.photobot.query({}, 'month')).items.filter((i) => i.rotation).map((i) => i.rotation));
+      const rotated = () => page.evaluate(async () => (await window.photobot.query({}, 'month').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) }))).items.filter((i) => i.rotation).map((i) => i.rotation));
       assert.deepEqual(await rotated(), [90, 90]);
       await page.click('#sel-rotate');
       await page.click('#sel-rotate');
@@ -214,11 +214,11 @@ async function check(name, fn) {
       // Detailed but heavily compressed: re-encoding it at any of our levels would make it bigger.
       execFileSync(ff, ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1600x1200:rate=1', '-frames:v', '1', '-vf', 'noise=alls=60:allf=t', '-q:v', '31', path.join(compact, 'TINYQ.jpg')]);
       for (let i = 0; i < 80; i++) {
-        const r = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all'));
+        const r = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
         if (r.items.length === 2) break;
         await page.waitForTimeout(500);
       }
-      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all'));
+      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG' }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
       assert.equal(items.length, 2, 'test files were not indexed');
       const photo = items.find((i) => i.kind === 'photo');
       await page.evaluate((id) => window.photobot.addTag([id], 'compress-test'), photo.id);
@@ -294,10 +294,10 @@ async function check(name, fn) {
       }, 50);
       let small = [];
       for (let i = 0; i < 80 && !small.length; i++) {
-        small = (await page.evaluate(() => window.photobot.query({ text: 'TINYQ' }, 'all'))).items;
+        small = (await page.evaluate(() => window.photobot.query({ text: 'TINYQ' }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })))).items;
         if (!small.length) await page.waitForTimeout(500);
       }
-      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG_2019' }, 'all'));
+      const { items } = await page.evaluate(() => window.photobot.query({ text: 'BIG_2019' }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
       const st = await page.evaluate(([a, b]) => window.photobot.compressStart([a, b], 'low', 'replace'), [items[0].id, small[0].id]);
       assert.ok(st && st.running !== undefined, 'compression did not start');
       let s;

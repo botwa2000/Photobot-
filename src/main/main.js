@@ -334,11 +334,15 @@ function registerProtocols() {
 function handle(channel, fn) {
   ipcMain.handle(channel, async (e, ...args) => {
     if (!sec.isTrustedFrame(e.senderFrame, [win?.webContents])) throw new Error('untrusted sender');
+    const t = Date.now();
     try {
       return await fn(...args);
     } catch (err) {
       if (err instanceof sec.ValidationError) throw new Error(`invalid request: ${err.message}`);
       throw err;
+    } finally {
+      const ms = Date.now() - t;
+      if (ms > 250) logInfo(`slow request ${channel}: ${ms} ms`);
     }
   });
 }
@@ -347,7 +351,7 @@ function registerIpc() {
   handle('library:query', (filter, groupBy) => {
     const f = v.filter(filter);
     const g = v.oneOf(groupBy, ['month', 'day', 'all', 'year']);
-    const items = db.query(f);
+    const items = db.queryRows(f);
     let places = {};
     if (g === 'month') places = db.groupPlaces(f, 7);
     else if (g === 'day') places = db.groupPlaces(f, 10);

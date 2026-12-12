@@ -1,7 +1,7 @@
 {
   "name": "photobot",
   "productName": "Photobot",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Photobot \u2014 a private photo & video gallery for Windows",
   "author": "Photobot",
   "private": true,
@@ -96,6 +96,11 @@
       "grantFileProtocolExtraPrivileges": false
     },
     "publish": null,
-    "artifactBuildStarted": "scripts/manifest.js"
+    "artifactBuildStarted": "scripts/manifest.js",
+    "electronLanguages": [
+      "en-US",
+      "de"
+    ],
+    "compression": "maximum"
   }
 }

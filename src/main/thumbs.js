@@ -14,6 +14,7 @@ const { BROWSER_IMAGE } = require('./metadata');
 
 const MAX_IMAGE_BYTES = 96 * 1024 * 1024;
 const JOB_TIMEOUT_MS = 20000;
+const IDLE_CLOSE_MS = 30000;
 const MAX_DECODE_PIXELS = 120e6;
 const MAX_WAITING = 300;
 const CANCELLED = Symbol('cancelled');
@@ -101,6 +102,16 @@ class SandboxedDecoder {
     this.jobs.delete(jobId);
     clearTimeout(job.timer);
     job.resolve(value);
+    // Close the decoder window when it has had nothing to do for a while (frees its
+    // process's memory); it is started again on demand.
+    clearTimeout(this.idleTimer);
+    if (!this.jobs.size) {
+      this.idleTimer = setTimeout(() => {
+        if (!this.jobs.size && this.win && !this.win.isDestroyed()) this.win.destroy();
+        if (!this.jobs.size) this.win = null;
+      }, IDLE_CLOSE_MS);
+      this.idleTimer.unref?.();
+    }
   }
 
   stop() {

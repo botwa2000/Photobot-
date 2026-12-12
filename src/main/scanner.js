@@ -118,17 +118,23 @@ class Scanner extends EventEmitter {
     emit();
 
     // Pass 2: read metadata for new/changed files only.
+    // Unchanged files need no database write at all, so a re-scan of a big, unchanged
+    // library costs almost nothing. Whatever is left in `known` afterwards is gone from disk.
     const scanId = ++this.scanCounter;
     const known = this.db.folderIndex(folderId);
     const todo = [];
-    this.db.tx(() => {
-      for (const f of files) {
-        const k = known.get(f.path);
-        if (k && k.size === f.size && k.mtime === f.mtime) this.db.touch(k.id, scanId);
-        else todo.push(f);
+    for (const f of files) {
+      const k = known.get(f.path);
+      if (k) {
+        known.delete(f.path);
+        if (k.size === f.size && k.mtime === f.mtime) continue;
       }
-    });
-    prog.done = files.length - todo.length;
+      todo.push(f);
+    }
+    const vanished = [...known.values()].map((r) => r.id);
+    known.clear();
+    files.length = 0;
+    prog.done = prog.total - todo.length;
     emit();
 
     let batch = [];
@@ -161,10 +167,16 @@ class Scanner extends EventEmitter {
     });
     if (this.cancelled.has(folderId)) return;
     flush();
-    this.db.tx(() => this.db.sweep(folderId, scanId));
+    // Delete in small transactions so clicks are never held up for long.
+    for (let i = 0; i < vanished.length; i += 2000) {
+      if (this.cancelled.has(folderId)) return;
+      this.db.tx(() => this.db.deleteIds(vanished.slice(i, i + 2000)));
+      await new Promise((r) => setImmediate(r));
+    }
+    if (vanished.length) this.db.pruneOrphans();
     this.db.setFolderStatus(folderId, 'ready', { scanned: true });
     this.progress.delete(folderId);
-    this.emit('progress', { folderId, phase: 'done', found: prog.found, total: files.length });
+    this.emit('progress', { folderId, phase: 'done', found: prog.found, total: prog.total });
     this.emit('changed', { folderId });
     if (this.getOptions().watch !== false) this.watch(folderId);
   }
@@ -317,6 +329,8 @@ const MAX_DEPTH = 64;
  * library or form endless loops, e.g. the "GhostTree" trick), depth is capped, and
  * each real directory is visited once.
  */
+const STAT_BATCH = 32;
+
 async function* walk(root) {
   const stack = [{ dir: root, depth: 0 }];
   const seen = new Set();
@@ -336,19 +350,19 @@ async function* walk(root) {
     } catch {
       continue;
     }
+    const media = [];
     for await (const ent of handle) {
       if (ent.isSymbolicLink()) continue;
       const full = path.join(dir, ent.name);
       if (ent.isDirectory()) {
         if (!shouldSkipDir(ent.name) && depth < MAX_DEPTH) stack.push({ dir: full, depth: depth + 1 });
-      } else if (ent.isFile() && kindOf(ent.name)) {
-        try {
-          const st = await fs.promises.lstat(full);
-          if (st.isFile()) yield fileInfo(full, st);
-        } catch {
-          /* vanished or no permission */
-        }
-      }
+      } else if (ent.isFile() && kindOf(ent.name)) media.push(full);
+    }
+    // Size and date of the files in this folder, many at a time (much faster on big
+    // folders and network drives than one after the other).
+    for (let i = 0; i < media.length; i += STAT_BATCH) {
+      const sts = await Promise.all(media.slice(i, i + STAT_BATCH).map((f) => fs.promises.lstat(f).catch(() => null)));
+      for (let j = 0; j < sts.length; j++) if (sts[j] && sts[j].isFile()) yield fileInfo(media[i + j], sts[j]);
     }
   }
 }

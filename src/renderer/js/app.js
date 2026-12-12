@@ -223,7 +223,16 @@ async function loadLibrary(resetScroll = false) {
     return;
   }
 
-  const { items, places } = await api.query(f, state.group);
+  const { items: packed, places } = await api.query(f, state.group);
+  // Rows arrive as compact arrays; turn them into objects here, off the main process.
+  const { cols, rows } = packed;
+  const items = new Array(rows.length);
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r];
+    const o = {};
+    for (let c = 0; c < cols.length; c++) o[cols[c]] = row[c];
+    items[r] = o;
+  }
   if (seq !== loadSeq) return;
   $('#years').hidden = true;
   $('#vlist').hidden = false;
@@ -746,14 +755,26 @@ function updateScanCard() {
   }
 }
 
-api.on('library:changed', debounce(async () => {
+// While a scan adds files, a big library is reloaded at most every 8 s (each reload of
+// 100,000+ items costs real work); small libraries and single changes update at once.
+let lastLibraryReload = 0;
+let libraryReloadTimer = 0;
+async function reloadAfterChange() {
+  libraryReloadTimer = 0;
+  lastLibraryReload = Date.now();
   facetCache = null;
   await refreshNav();
   if (state.route === 'library' && viewer.root.hidden) {
     await loadLibrary();
     renderFilters();
   }
-}, 400));
+}
+api.on('library:changed', () => {
+  if (libraryReloadTimer) return;
+  const big = (state.stats?.total || 0) > 20000 && scanning.size > 0;
+  const wait = big ? Math.max(400, 8000 - (Date.now() - lastLibraryReload)) : 400;
+  libraryReloadTimer = setTimeout(reloadAfterChange, wait);
+});
 
 // ---------------- keyboard & drag-drop ----------------
 document.addEventListener('keydown', (e) => {

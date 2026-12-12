@@ -181,6 +181,16 @@ class PhotoDb {
     return r.changes;
   }
 
+  /** Removes these items (files that are gone from disk). */
+  deleteIds(ids) {
+    let n = 0;
+    for (let i = 0; i < ids.length; i += 500) {
+      const part = ids.slice(i, i + 500);
+      n += this.db.prepare(`DELETE FROM items WHERE id IN (${part.map(() => '?').join(',')})`).run(...part).changes;
+    }
+    return n;
+  }
+
   deleteItemByPath(p) {
     const r = this.st('DELETE FROM items WHERE path = ?').run(p);
     return r.changes;
@@ -324,6 +334,18 @@ class PhotoDb {
     const { sql, params } = this.where(filter);
     const order = filter.sort === 'oldest' ? 'i.taken ASC, i.id ASC' : 'i.taken DESC, i.id DESC';
     return this.db.prepare(`SELECT ${ITEM_COLS} FROM items i ${sql} ORDER BY ${order}`).all(...params);
+  }
+
+  /**
+   * The same rows as query(), as compact arrays plus one list of column names: far less
+   * work to build and to hand to the window than 100,000+ objects with repeated keys.
+   */
+  queryRows(filter = {}) {
+    const { sql, params } = this.where(filter);
+    const order = filter.sort === 'oldest' ? 'i.taken ASC, i.id ASC' : 'i.taken DESC, i.id DESC';
+    const st = this.db.prepare(`SELECT ${ITEM_COLS} FROM items i ${sql} ORDER BY ${order}`);
+    st.setReturnArrays(true);
+    return { cols: ITEM_COLS.split(', ').map((c) => c.slice(2)), rows: st.all(...params) };
   }
 
   years(filter = {}) {
