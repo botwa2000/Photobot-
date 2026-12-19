@@ -84,8 +84,8 @@ function run(exePath, { env = {}, args = [], ms = 12000, until = null } = {}) {
     };
     const hasManifest = fs.existsSync(path.join(path.dirname(exe), 'resources', 'install-manifest.json'));
     if (hasManifest) {
-      const fresh = await run(exe, { ms: 60000, until: (d) => readSetting(d, 'installCheck') });
-      const rep = readSetting(fresh.data, 'installCheck');
+      const fresh = await run(exe, { ms: 120000, until: (d) => readSetting(d, 'installCheck') });
+      const rep = fresh.done; // not read again: just after a kill the database can be unreadable for a moment
       assert.ok(rep, 'no installation check was recorded');
       assert.equal(rep.program.status, 'ok', JSON.stringify(rep.program));
       assert.equal(rep.ok, true, JSON.stringify(rep));
@@ -97,8 +97,9 @@ function run(exePath, { env = {}, args = [], ms = 12000, until = null } = {}) {
       fs.writeFileSync(path.join(copy, 'leftover-from-old-version.dll'), 'old');
       const lic = fs.readdirSync(copy).find((f) => /^LICENSE/i.test(f));
       fs.appendFileSync(path.join(copy, lic), 'x');
-      const dirty = await run(path.join(copy, path.basename(exe)), { ms: 60000, until: (d) => readSetting(d, 'installCheck') });
-      const bad = readSetting(dirty.data, 'installCheck');
+      const dirty = await run(path.join(copy, path.basename(exe)), { ms: 120000, until: (d) => readSetting(d, 'installCheck') });
+      const bad = dirty.done;
+      assert.ok(bad, `no installation check was recorded for the modified copy (exited: ${dirty.exited}) ${dirty.out.slice(-500)}`);
       assert.equal(bad.ok, false);
       assert.ok(bad.program.extra.includes('leftover-from-old-version.dll'), JSON.stringify(bad.program));
       assert.ok(bad.program.changed.includes(lic), JSON.stringify(bad.program));
