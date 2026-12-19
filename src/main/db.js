@@ -393,7 +393,7 @@ class PhotoDb {
   }
 
   people() {
-    return this.st(`SELECT p.name, COUNT(*) AS n,
+    return this.st(`SELECT p.id, p.name, COUNT(*) AS n,
         (SELECT ip2.item_id FROM item_people ip2 JOIN items i2 ON i2.id = ip2.item_id WHERE ip2.person_id = p.id AND i2.kind = 'photo'
          ORDER BY i2.fav DESC, i2.taken DESC LIMIT 1) AS cover
       FROM people p JOIN item_people ip ON ip.person_id = p.id GROUP BY p.id ORDER BY n DESC, p.name`).all();

@@ -1,7 +1,7 @@
 {
   "name": "photobot",
   "productName": "Photobot",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "description": "Photobot \u2014 a private photo & video gallery for Windows",
   "author": "Photobot",
   "private": true,
@@ -28,6 +28,7 @@
     "all-the-cities": "3.1.0",
     "electron": "45.4.1",
     "electron-builder": "26.18.0",
+    "onnxruntime-web": "1.31.1",
     "playwright": "1.63.0"
   },
   "build": {

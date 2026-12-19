@@ -5,7 +5,8 @@ import { Timeline } from './timeline.js';
 import { Viewer } from './viewer.js';
 import { showEditMenu, copyOne, printItems } from './menu.js';
 import { openCompress } from './compress-ui.js';
-import { renderPeople, renderPlaces, renderTags, renderFolders, renderSettings } from './pages.js';
+import { renderPeople, resetPeople, peopleBusy } from './people.js';
+import { renderPlaces, renderTags, renderFolders, renderSettings } from './pages.js';
 
 const emptyFilter = () => ({ kinds: [], fav: false, tags: [], people: [], places: [], cameras: [], from: '', to: '', text: '', year: null, folderId: null });
 
@@ -86,7 +87,10 @@ const viewer = new Viewer($('#viewer'), {
   onChange: (e) => {
     if (e.changed) viewerDirty = true;
     if (e.closed) {
-      if (viewerDirty) {
+      if (state.route !== 'library') {
+        if (viewerDirty && state.route === 'people') renderPage();
+        viewerDirty = false;
+      } else if (viewerDirty) {
         viewerDirty = false;
         loadLibrary().then(() => grid.scrollToIndex(e.index));
       } else grid.scrollToIndex(e.index);
@@ -148,6 +152,7 @@ function go(route, base) {
   // Thumbnails still queued for the photo grid are no longer needed once it is left.
   if (state.route === 'library' && route !== 'library') api.thumbsCancel().catch(() => {});
   state.route = route;
+  resetPeople();
   if (base) state.base = base;
   grid.clearSelection();
   for (const b of $$('.nav-item[data-route]')) {
@@ -171,12 +176,14 @@ function go(route, base) {
   } else renderPage();
 }
 
+let pageRoute = null;
 async function renderPage() {
   noteRender(`renderPage ${state.route}`);
   const el = $('#view-page');
-  el.scrollTop = 0;
+  if (state.route !== pageRoute) el.scrollTop = 0; // a refresh keeps your place
+  pageRoute = state.route;
   const onPick = pick;
-  if (state.route === 'people') await renderPeople(el, { onPick, goSettings: () => go('settings') });
+  if (state.route === 'people') await renderPeople(el, { onPick, goSettings: () => go('settings'), openPhoto: (id) => viewer.open([{ id }], 0) });
   else if (state.route === 'places') await renderPlaces(el, { onPick });
   else if (state.route === 'tags') await renderTags(el, { onPick });
   else if (state.route === 'folders') await renderFolders(el, { refreshNav });
@@ -705,7 +712,7 @@ function aiStatusText(ai) {
 // New "Who is this?" groups appear while analysis runs: refresh the People page now and then.
 let lastPeopleRefresh = 0;
 function refreshPeopleSoon() {
-  if (Date.now() - lastPeopleRefresh < 30000 || document.querySelector('dialog[open]') || document.querySelector('.menu')) return;
+  if (Date.now() - lastPeopleRefresh < 30000 || peopleBusy() || !viewer.root.hidden || document.querySelector('dialog[open]') || document.querySelector('.menu')) return;
   lastPeopleRefresh = Date.now();
   renderPage();
 }

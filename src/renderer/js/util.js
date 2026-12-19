@@ -84,19 +84,30 @@ export function save(key, value) {
 }
 
 let toastTimer;
-export function toast(msg) {
+/** Short message at the bottom; with `action` it has a button (e.g. Undo) and stays longer. */
+export function toast(msg, { action, run } = {}) {
   const el = $('#toast');
   el.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.textContent = action;
+    b.onclick = () => {
+      el.hidden = true;
+      run();
+    };
+    el.append(b);
+  }
   el.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (el.hidden = true), 2600);
+  toastTimer = setTimeout(() => (el.hidden = true), action ? 12000 : 2600);
 }
 
 /**
  * Small modal that asks for one value, with optional autocomplete suggestions.
+ * With `optional`, an empty answer is '' (cancelling is always null).
  * @returns {Promise<string|null>}
  */
-export function ask({ title, label, placeholder = '', value = '', suggestions = [], ok = 'Save' }) {
+export function ask({ title, label, placeholder = '', value = '', suggestions = [], ok = 'Save', optional = false }) {
   return new Promise((resolve) => {
     const dlg = $('#ask');
     $('#ask-title').textContent = title;
@@ -115,7 +126,7 @@ export function ask({ title, label, placeholder = '', value = '', suggestions = 
     $('#ask-form').onsubmit = (e) => {
       e.preventDefault();
       const v = input.value.trim();
-      done(v || null);
+      done(v || (optional ? '' : null));
     };
     $('#ask-cancel').onclick = () => done(null);
     dlg.onclose = () => resolve(null);

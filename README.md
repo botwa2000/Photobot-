@@ -34,7 +34,7 @@ On first start Photobot adds **`D:\Pictures`** automatically (if that folder exi
 
   By default the compressed copies go to `Pictures\Photobot compressed` (you can change the folder), and the originals are left as they are. **Replace the originals** saves disk space: each original goes to the Recycle Bin, but only after its smaller version has been written. Date taken, GPS place, camera, tags and people are written into the new files, and file dates are kept. A file that wouldn't get at least 5% smaller is skipped. Videos are converted with the bundled FFmpeg at low priority, and you can stop at any time.
 - **Timeline**: hover over the year bar on the right to see every month and the date under the pointer (the exact day in Days view), then click or drag to jump. The date bar at the top opens a calendar where days with photos are highlighted.
-- **Face recognition & smart tags** (optional, off by default, Settings): finds faces on your PC and groups the same person under "Who is this?". Name them once and their photos are tagged, and new photos are recognised automatically. It also suggests tags like *dog*, *car*, *cake* or *boat*. Everything runs offline, with a graphics card when available. "Delete face data" removes it all.
+- **Face recognition & smart tags** (optional, off by default, Settings): finds faces on your PC and groups the same person under "Who is this?". Name them once and their photos are tagged, and new photos are recognised automatically. On the People page you answer "Same person?" questions, merge people who were recognised twice, review someone's faces and split off wrong ones ("Select similar" finds the rest), hide strangers, and undo any of it. It also suggests tags like *dog*, *car*, *cake* or *boat*. Everything runs offline, with a graphics card when available. "Delete face data" removes it all.
 - **Folders**: scans all subfolders, notices new, changed and deleted files while running, handles drives that are unplugged, and lets you choose which file types to include.
 - **Dark mode**: follows Windows, or set it yourself in Settings.
 
@@ -67,6 +67,7 @@ npm install
 npm start            # run the app
 npm test             # unit tests
 node test/e2e.js           # end-to-end test (drives the real app; on Linux use xvfb-run)
+node test/people-e2e.js    # People page: merge, split, undo
 node test/security-e2e.js  # attack tests: hostile files, XSS, IPC, navigation, network
 npm run dist:test          # packaged test build (debugger fuse on) for the tests above
 npm run dist         # build the Windows installer into dist/ (on Windows)
@@ -80,8 +81,11 @@ Code layout:
   - `metadata.js`: EXIF/XMP for photos, MP4/MOV atoms for videos, dates from file names
   - `geo.js`: offline reverse geocoding
   - `thumbs.js`: Windows shell thumbnails plus cache
+  - `recognition.js`: runs the hidden analyzer window; `people-store.js`: who is who (matching, merge, split, undo)
 - `src/preload/`: the safe bridge to the window
 - `src/renderer/`: the user interface (plain HTML/CSS/JS, virtualized grid)
 - `.github/workflows/build.yml`: builds and tests on Windows. Push a tag (`git tag v0.1.0 && git push --tags`) to publish a release.
+
+Faces: [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (MIT) and [SFace](https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface) (Apache 2.0) from OpenCV Zoo, in `models/` with their licences, on [ONNX Runtime](https://onnxruntime.ai/) (MIT). Objects: [Human](https://github.com/vladmandic/human) (MIT).
 
 Place names: [GeoNames](https://www.geonames.org/), CC BY 4.0 (`npm run cities` regenerates `src/main/data/cities.tsv`).

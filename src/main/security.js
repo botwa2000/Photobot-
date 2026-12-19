@@ -28,6 +28,11 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/** The hidden analyzer also loads its own model files, runs WebAssembly and starts its own face workers. */
+const ANALYZER_CSP = CSP.replace("connect-src 'none'", "connect-src 'self'")
+  .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
+  .replace("worker-src 'none'", "worker-src 'self'");
+
 const SECURITY_HEADERS = {
   'Content-Security-Policy': CSP,
   'X-Content-Type-Options': 'nosniff',
@@ -72,6 +77,15 @@ const v = {
     if (s.length > max) fail('string too long');
     if (!s && !allowEmpty) fail('empty string');
     return s;
+  },
+  /** A person or an unnamed group of faces. */
+  cluster(x) {
+    if (!x || typeof x !== 'object') fail('bad person');
+    return { kind: v.oneOf(x.kind, ['person', 'group']), id: v.id(x.id) };
+  },
+  clusters(x, max = 200) {
+    if (!Array.isArray(x) || x.length < 1 || x.length > max) fail('bad list of people');
+    return x.map(v.cluster);
   },
   optStr(x, max = 200) {
     if (x === null || x === undefined || x === '') return null;
@@ -232,6 +246,6 @@ function resolveAppFile(urlStr) {
 }
 
 module.exports = {
-  APP_ORIGIN, CSP, SECURITY_HEADERS, RENDERER_DIR, isTrustedFrame, v, ValidationError, isUncPath,
+  APP_ORIGIN, CSP, ANALYZER_CSP, SECURITY_HEADERS, RENDERER_DIR, isTrustedFrame, v, ValidationError, isUncPath,
   openExternalSafe, hardenApp, resolveAppFile,
 };

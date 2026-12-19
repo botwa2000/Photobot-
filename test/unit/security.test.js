@@ -107,3 +107,13 @@ test('the folder walker ignores symlinks/junctions (no loops, nothing outside th
   assert.deepEqual(found, [path.join('a', 'p.jpg')]);
   fs.rmSync(dir, { recursive: true, force: true });
 });
+
+test('only the hidden analyzer may read app files and start workers', () => {
+  const { CSP, ANALYZER_CSP } = require('../../src/main/security');
+  assert.match(CSP, /connect-src 'none'/);
+  assert.match(CSP, /worker-src 'none'/);
+  assert.doesNotMatch(CSP, /wasm/);
+  assert.match(ANALYZER_CSP, /worker-src 'self'/);
+  assert.match(ANALYZER_CSP, /default-src 'none'/);
+  assert.match(ANALYZER_CSP, /object-src 'none'/);
+});

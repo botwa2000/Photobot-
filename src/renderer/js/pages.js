@@ -1,4 +1,4 @@
-// People, Places, Tags, Folders and Settings pages.
+// Places, Tags, Folders and Settings pages.
 import { icon } from './icons.js';
 import { api, esc, num, plural, thumbUrl, ask, confirmBox, toast } from './util.js';
 
@@ -8,95 +8,6 @@ function applyTheme(theme) {
 }
 
 const bg = (id, s = 320) => (id ? `style="background-image:url('${thumbUrl(id, s)}')"` : '');
-
-/** CSS for a face crop: shows only the face box of a photo's thumbnail. */
-export function faceStyle(itemId, box) {
-  const [x, y, w, h] = box;
-  // Widen the box a little so the crop shows the whole head.
-  const pad = 0.35;
-  const cx = x + w / 2;
-  const cy = y + h / 2;
-  const W = Math.min(1, w * (1 + pad));
-  const H = Math.min(1, h * (1 + pad));
-  const X = Math.min(Math.max(0, cx - W / 2), 1 - W);
-  const Y = Math.min(Math.max(0, cy - H / 2), 1 - H);
-  const pos = (v, size) => (size >= 1 ? 0 : (v / (1 - size)) * 100);
-  return `background-image:url('${thumbUrl(itemId, 640)}');background-size:${100 / W}% ${100 / H}%;background-position:${pos(X, W)}% ${pos(Y, H)}%`;
-}
-
-export async function renderPeople(el, { onPick, goSettings }) {
-  const [people, status] = await Promise.all([api.people(), api.aiStatus()]);
-  const [groups, portraits] = status.enabled ? await Promise.all([api.aiGroups(), api.aiPersonFaces()]) : [[], {}];
-  const portrait = (p) => {
-    const f = portraits[p.name];
-    if (f && f.itemId) return `<span class="face" style="${faceStyle(f.itemId, f.box)}"></span>`;
-    return `<span class="face" ${bg(p.cover)}>${p.cover ? '' : icon('person', 40)}</span>`;
-  };
-  const progress = status.enabled && status.total && status.done < status.total
-    ? `<span class="sub">${icon('sparkle', 14)} <span id="ai-people-progress">Looking for faces… ${num(status.done)} of ${num(status.total)} photos</span></span>`
-    : `<span class="sub">${people.length ? plural(people.length, 'person', 'people') : ''}</span>`;
-  el.innerHTML = `
-    <div class="page-head"><h1>People</h1>${progress}</div>
-    ${people.length ? `<div class="people-grid">${people.map((p) => `
-      <div class="pcard" role="button" tabindex="0" data-name="${esc(p.name)}">
-        ${portrait(p)}
-        <b>${esc(p.name)}</b><span>${plural(p.n, 'item')}</span>
-        <button class="edit" data-rename="${esc(p.name)}" aria-label="Rename ${esc(p.name)}" title="Rename or merge">${icon('pencil', 16)}</button>
-      </div>`).join('')}</div>` : ''}
-    ${groups.length ? `
-    <section class="info-card">
-      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap"><h2>Who is this?</h2>
-        <span class="muted small">Photobot found the same face in several photos. Name them once and all those photos are tagged.</span></div>
-      <div class="who-grid">${groups.map((g) => `
-        <div class="who">
-          <span class="face" style="${faceStyle(g.itemId, g.box)}"></span>
-          <span class="muted small">${plural(g.n, 'photo')}</span>
-          <button class="btn-outline btn-sm" data-group="${g.grp}">Add name</button>
-        </div>`).join('')}</div>
-    </section>` : ''}
-    ${status.enabled ? '' : `
-    <div class="info-card">
-      <h2>${icon('sparkle', 18)} Recognise people automatically</h2>
-      <p>Photobot can find faces in your photos and recognise the same person again, entirely on this PC. Name someone once and their other photos are tagged for you. It can also suggest tags like <i>dog</i>, <i>car</i> or <i>cake</i>.</p>
-      <div><button class="btn-primary" data-enable-ai>Turn on face recognition</button></div>
-    </div>`}
-    <div class="info-card">
-      <h2>${people.length ? 'Tag more people' : 'No people yet'}</h2>
-      <p>People also come from name tags already saved in your photos (by Windows Photo Gallery, Lightroom, Picasa, digiKam and others) and from names you add yourself.</p>
-      <p>To tag someone by hand: open a photo and type their name under <b>People</b>, or select several photos in the library and choose <b>Add person</b>.</p>
-    </div>`;
-  el.onclick = async (e) => {
-    if (e.target.closest('[data-enable-ai]')) return goSettings();
-    const g = e.target.closest('[data-group]');
-    if (g) {
-      const name = await ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: people.map((p) => p.name), ok: 'Save' });
-      if (name) {
-        await api.aiNameGroup(+g.dataset.group, name);
-        toast(`Tagged ${name} — Photobot will now recognise them in other photos too`);
-        renderPeople(el, { onPick, goSettings });
-      }
-      return;
-    }
-    const r = e.target.closest('[data-rename]');
-    if (r) {
-      e.stopPropagation();
-      const from = r.dataset.rename;
-      const to = await ask({ title: 'Rename person', label: 'Name (use an existing name to merge)', value: from, suggestions: people.map((p) => p.name) });
-      if (to && to !== from) {
-        await api.renamePerson(from, to);
-        toast(`Renamed to ${to}`);
-        renderPeople(el, { onPick, goSettings });
-      }
-      return;
-    }
-    const c = e.target.closest('[data-name]');
-    if (c) onPick('person', c.dataset.name);
-  };
-  el.onkeydown = (e) => {
-    const c = e.target.closest('[data-name]');
-    if (c && e.key === 'Enter') onPick('person', c.dataset.name);
-  };
-}
 
 export async function renderPlaces(el, { onPick }) {
   const rows = await api.places();

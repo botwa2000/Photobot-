@@ -1,29 +1,21 @@
 // Runs in a hidden, sandboxed window with no network access. Finds faces (and a
 // numeric "face print" for recognising the same person again) and common objects
 // in a photo's thumbnail. Only those numbers and labels go back to the main process.
+// Faces are handled by a few workers (face-worker.js), objects here on the graphics card.
 import { Human } from '../vendor/human/human.esm.js';
 
 const api = window.analyzerJobs;
 
 const human = new Human({
   modelBasePath: 'app://photobot/vendor/human/models/',
-  backend: 'webgl',
+  backend: 'webgpu',
   wasmPath: 'app://photobot/vendor/human/wasm/',
   async: true,
   warmup: 'none',
   cacheSensitivity: 0,
   debug: false,
   filter: { enabled: false },
-  face: {
-    enabled: true,
-    detector: { modelPath: 'blazeface.json', rotation: true, maxDetected: 20, minConfidence: 0.6, minSize: 40, return: false },
-    mesh: { enabled: false },
-    iris: { enabled: false },
-    emotion: { enabled: false },
-    antispoof: { enabled: false },
-    liveness: { enabled: false },
-    description: { enabled: true, modelPath: 'faceres.json', minConfidence: 0.1 },
-  },
+  face: { enabled: false },
   body: { enabled: false },
   hand: { enabled: false },
   gesture: { enabled: false },
@@ -31,15 +23,15 @@ const human = new Human({
   object: { enabled: true, modelPath: 'centernet.json', minConfidence: 0.35, maxDetected: 12 },
 });
 
-let ready = null;
 // Graphics card first; WebAssembly (no GPU needed) as the fallback, then plain JavaScript.
-async function init(order = ['webgl', 'wasm', 'cpu']) {
+async function initObjects(order) {
   for (const backend of order) {
     human.config.backend = backend;
     try {
       await human.init();
       if (human.tf.getBackend() !== backend) continue;
       await human.load();
+      await human.detect(new ImageData(64, 64));
       return;
     } catch {
       /* try the next one */
@@ -48,46 +40,98 @@ async function init(order = ['webgl', 'wasm', 'cpu']) {
   throw new Error('no usable compute backend');
 }
 
+class FaceWorkers {
+  async start() {
+    const cores = navigator.hardwareConcurrency || 4;
+    const count = cores >= 16 ? 4 : cores >= 8 ? 3 : 2;
+    this.idle = [];
+    this.queue = [];
+    const all = await Promise.all(Array.from({ length: count }, () => this.open()));
+    this.idle = all.filter(Boolean);
+    if (!this.idle.length) throw new Error(this.reason || 'face recognition could not start');
+  }
+
+  open() {
+    return new Promise((resolve) => {
+      const w = new Worker(new URL('./face-worker.js', import.meta.url), { type: 'module' });
+      const fail = (reason) => {
+        this.reason = reason;
+        w.terminate();
+        resolve(null);
+      };
+      w.onerror = (e) => fail(e.message || 'the face worker was blocked');
+      w.onmessage = ({ data }) => (data.ready ? resolve(w) : fail(data.failed));
+      w.postMessage({ load: true });
+    });
+  }
+
+  run(bitmap) {
+    return new Promise((resolve, reject) => {
+      this.queue.push({ bitmap, resolve, reject });
+      this.next();
+    });
+  }
+
+  next() {
+    while (this.idle.length && this.queue.length) {
+      const w = this.idle.shift();
+      const job = this.queue.shift();
+      w.onmessage = ({ data }) => {
+        this.idle.push(w);
+        if (data.faces) job.resolve(data.faces);
+        else job.reject(new Error(data.error));
+        this.next();
+      };
+      w.postMessage({ bitmap: job.bitmap }, [job.bitmap]);
+    }
+  }
+}
+
+const workers = new FaceWorkers();
+let ready = null;
+
 function loadImage(id) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => resolve(img);
     img.onerror = reject;
-    img.src = `pb://thumb/${id}?s=640`;
+    img.src = `pb://thumb/${id}?s=640&bg=1`;
   });
 }
 
-async function analyze(job) {
-  const img = await loadImage(job.id);
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
-  const res = await human.detect(img);
-  const faces = (res.face || [])
-    .filter((f) => Array.isArray(f.embedding) && f.embedding.length >= 128 && f.box)
-    .map((f) => ({
-      box: [f.box[0] / w, f.box[1] / h, f.box[2] / w, f.box[3] / h],
-      score: f.boxScore ?? f.score ?? 0,
-      emb: new Float32Array(f.embedding),
-      age: Number.isFinite(f.age) ? f.age : null,
-    }));
-  const objects = (res.object || []).map((o) => ({ label: String(o.label), score: o.score }));
-  return { faces, objects };
+// The object model handles one picture at a time.
+let last = Promise.resolve();
+function findObjects(img) {
+  const run = async () => {
+    const detect = async () => (await human.detect(img)).object || [];
+    let found;
+    try {
+      found = await detect();
+    } catch (e) {
+      // Some graphics drivers start but then fail: move to the next engine once.
+      const left = { webgpu: ['webgl', 'wasm', 'cpu'], webgl: ['wasm', 'cpu'] }[human.tf.getBackend()];
+      if (!left) throw e;
+      await initObjects(left);
+      found = await detect();
+    }
+    return found.map((o) => ({ label: String(o.label), score: o.score }));
+  };
+  last = last.then(run, run);
+  return last;
 }
 
 api.onJob(async (job) => {
   try {
-    if (!ready) ready = init();
+    if (!ready) ready = Promise.all([initObjects(location.search === '?safe' ? ['webgl', 'wasm', 'cpu'] : ['webgpu', 'webgl', 'wasm', 'cpu']), workers.start()]);
     await ready;
-    try {
-      api.done(job.jobId, await analyze(job));
-    } catch (e) {
-      // Some graphics drivers start WebGL but then fail: switch to the CPU engine once.
-      if (human.tf.getBackend() !== 'webgl') throw e;
-      ready = init(['wasm', 'cpu']);
-      await ready;
-      api.done(job.jobId, await analyze(job));
+    const img = await loadImage(job.id).catch(() => null);
+    if (!img) {
+      api.done(job.jobId, { unreadable: true });
+      return;
     }
+    const [faces, objects] = await Promise.all([workers.run(await createImageBitmap(img)), findObjects(img)]);
+    api.done(job.jobId, { faces, objects });
   } catch (e) {
     api.failed(job.jobId, String(e && e.message ? e.message : e).slice(0, 200));
   }

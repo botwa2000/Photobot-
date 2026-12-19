@@ -353,6 +353,37 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 .pcard .edit { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; border-radius: 8px; border: 0; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; opacity: 0; }
 .pcard:hover .edit, .pcard .edit:focus-visible { opacity: 1; }
 .pcard .edit:hover { background: var(--surface-2); }
+.pick { position: absolute; left: 8px; top: 8px; width: 26px; height: 26px; padding: 0; border-radius: 13px; border: 2px solid var(--line-strong); background: var(--surface); color: transparent; display: flex; align-items: center; justify-content: center; opacity: 0; z-index: 1; }
+.pcard:hover .pick, .who:hover .pick, .pick:focus-visible, .picking .pick { opacity: 1; }
+.pick:hover { border-color: var(--accent); }
+.pick[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; opacity: 1; }
+.pcard.sel, .who.sel { outline: 3px solid var(--accent); outline-offset: -1px; }
+.row-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.selbar.stick { position: sticky; left: auto; bottom: 0; transform: none; align-self: center; margin-top: auto; }
+.selbar.stick[hidden] { display: none; }
+.selbar button:disabled { opacity: 0.45; }
+
+/* "Same person?" */
+.q-card { border-color: var(--accent-line); }
+.q-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.q-side { flex: 1 1 260px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: inherit; }
+.q-side:hover { border-color: var(--accent-line); }
+.q-faces { display: flex; gap: 8px; justify-content: center; }
+.q-faces .face { width: 88px; height: 88px; border-radius: 44px; background-color: var(--tile-bg); background-repeat: no-repeat; }
+.q-actions { justify-content: center; }
+
+/* Reviewing faces */
+.field.sort { flex: 0 0 auto; }
+.face-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+.fcell { position: relative; }
+.fpick { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; background: transparent; }
+.fpick .face { position: absolute; inset: 0; border-radius: 12px; background-color: var(--tile-bg); background-repeat: no-repeat; }
+.fpick .tick { position: absolute; left: 6px; top: 6px; width: 22px; height: 22px; border-radius: 11px; background: var(--accent); color: #fff; display: none; align-items: center; justify-content: center; }
+.fpick[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 1px; }
+.fpick[aria-pressed="true"] .tick { display: flex; }
+.fopen { position: absolute; right: 5px; bottom: 5px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 13px; background: rgba(10, 12, 16, 0.6); color: #fff; display: flex; align-items: center; justify-content: center; opacity: 0; }
+.fcell:hover .fopen, .fopen:focus-visible { opacity: 1; }
+.more-faces { height: 1px; }
 .info-card { padding: 18px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; line-height: 1.5; }
 .info-card h2 { font-size: 16px; }
 .info-card h2 .ic, .page-head .sub .ic { display: inline-block; vertical-align: -3px; margin-right: 6px; }
@@ -449,7 +480,10 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 
 /* ---------- faces ---------- */
 .who-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 14px; }
-.who { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.who { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px; border-radius: 12px; cursor: pointer; }
+.who:hover { background: var(--surface-2); }
+.who .edit { position: absolute; right: 2px; top: 4px; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; opacity: 0; }
+.who:hover .edit, .who .edit:focus-visible { opacity: 1; }
 .who .face, .pcard .face { background-color: var(--tile-bg); background-repeat: no-repeat; }
 .who .face { width: 84px; height: 84px; border-radius: 42px; }
 .v-faces { display: flex; flex-direction: column; gap: 8px; }
@@ -494,6 +528,8 @@ button.cal-day:hover { background: var(--accent); color: #fff; }
 @media (max-width: 700px) { .levels { grid-template-columns: 1fr; } }
 .diag textarea { width: 100%; height: 340px; resize: vertical; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface-2); color: var(--text); }
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); z-index: 80; padding: 10px 16px; border-radius: 10px; background: #1B1F24; color: #fff; font-size: 13px; box-shadow: var(--shadow); }
+.toast button { margin-left: 12px; padding: 4px 8px; border: 0; border-radius: 6px; background: transparent; color: #8DB4FF; font-weight: 700; font-size: 13px; }
+.toast button:hover { background: rgba(255, 255, 255, 0.12); }
 .drop-hint { position: fixed; inset: 0; z-index: 90; background: rgba(37, 99, 235, 0.12); border: 3px dashed var(--accent); display: flex; align-items: center; justify-content: center; pointer-events: none; }
 .drop-hint div { padding: 16px 22px; border-radius: 12px; background: var(--surface); font-size: 16px; font-weight: 600; box-shadow: var(--shadow); }
 

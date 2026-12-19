@@ -403,4 +403,6 @@ async function check(name, fn) {
     await app.close().catch(() => {});
     fs.rmSync(TMP, { recursive: true, force: true });
   }
+  // The People page has its own library and test file.
+  if (!process.exitCode) process.exitCode = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'people-e2e.js'), ...process.argv.slice(2)], { stdio: 'inherit' }).status ?? 1;
 })();

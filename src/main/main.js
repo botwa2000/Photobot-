@@ -254,6 +254,7 @@ function createWindow() {
   win.on('move', debounce(saveBounds, 500));
   win.on('close', saveBounds);
   win.on('closed', () => {
+    recognizer?.close(); // or its hidden window keeps the program running
     win = null;
   });
 }
@@ -287,9 +288,8 @@ function registerProtocols() {
     if (!file) return notFound();
     const res = await net.fetch(pathToFileURL(file).toString(), { bypassCustomProtocolHandlers: true }).catch(() => null);
     if (!res || !res.ok) return notFound();
-    // The analyzer may load its own model files (connect-src 'self') and run WebAssembly.
-    if (file.endsWith(`${path.sep}analyzer.html`)) {
-      return withHeaders(res, { 'Content-Security-Policy': sec.CSP.replace("connect-src 'none'", "connect-src 'self'").replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'") });
+    if (['analyzer.html', 'face-worker.js'].includes(path.basename(file))) {
+      return withHeaders(res, { 'Content-Security-Policy': sec.ANALYZER_CSP });
     }
     return withHeaders(res);
   });
@@ -308,7 +308,7 @@ function registerProtocols() {
     const mediaHeaders = { 'Content-Security-Policy': "default-src 'none'; sandbox", 'Access-Control-Allow-Origin': sec.APP_ORIGIN, Vary: 'Origin' };
     if (url.host === 'thumb') {
       const size = Math.min(4096, Math.max(64, parseInt(url.searchParams.get('s') || '480', 10) || 480));
-      const file = await thumbs.get(id, size);
+      const file = await thumbs.get(id, size, url.searchParams.get('bg') === '1');
       if (!file) return notFound();
       const res = await net.fetch(pathToFileURL(file).toString(), { bypassCustomProtocolHandlers: true });
       return withHeaders(res, { ...mediaHeaders, 'Content-Type': 'image/jpeg' });
@@ -403,8 +403,13 @@ function registerIpc() {
     const n = v.str(name, 80);
     db.tx(() => list.forEach((id) => db.linkPerson(id, n)));
   });
-  handle('item:removePerson', (id, name) => db.unlinkPerson(v.id(id), v.str(name, 80)));
-  handle('person:rename', (from, to) => db.renamePerson(v.str(from, 80), v.str(to, 80)));
+  handle('item:removePerson', (id, name) => {
+    const [item, who] = [v.id(id), v.str(name, 80)];
+    const pid = recognizer.people.personId(who);
+    if (pid) recognizer.people.personRemoved(item, pid);
+    db.unlinkPerson(item, who);
+  });
+  handle('person:rename', (from, to) => changed(recognizer.people.rename(v.str(from, 80), v.str(to, 80))));
   handle('item:showInFolder', (id) => {
     const it = db.itemPath(v.id(id));
     if (it && !it.path.includes('\0')) shell.showItemInFolder(it.path);
@@ -537,21 +542,27 @@ function registerIpc() {
     return next;
   });
   handle('ai:status', () => recognizer.status());
-  handle('ai:groups', () => recognizer.groupsList());
-  handle('ai:faces', (id) => recognizer.facesOf(v.id(id)));
-  handle('ai:personFaces', () => recognizer.personFaces());
-  handle('ai:nameGroup', (grp, name) => {
-    recognizer.nameGroup(v.id(grp), v.str(name, 80));
+  // People: each action answers with {undo: id, …}; ai:undo takes the newest one back.
+  const who = recognizer.people;
+  const changed = (r) => {
     send('library:changed');
-  });
-  handle('ai:nameFace', (faceId, name) => {
-    recognizer.nameFace(v.id(faceId), v.str(name, 80));
-    send('library:changed');
-  });
-  handle('ai:rejectFace', (faceId) => {
-    recognizer.rejectFace(v.id(faceId));
-    send('library:changed');
-  });
+    return r;
+  };
+  handle('ai:groups', (hidden) => who.groupsList({ hidden: hidden === true }));
+  handle('ai:people', () => who.peopleList());
+  handle('ai:hiddenCount', () => who.hiddenCount());
+  handle('ai:faces', (id) => who.facesOf(v.id(id)));
+  handle('ai:suggestions', () => who.suggestions());
+  handle('ai:cluster', (c) => who.clusterFaces(...Object.values(v.cluster(c))));
+  handle('ai:similar', (c, ids) => who.similarFaces(...Object.values(v.cluster(c)), v.ids(ids, 20000)));
+  handle('ai:nameGroup', (grp, name) => changed(who.nameGroup(v.id(grp), v.str(name, 80))));
+  handle('ai:merge', (parts, name) => changed(who.merge(v.clusters(parts), v.optStr(name, 80))));
+  handle('ai:moveFaces', (ids, name) => changed(who.moveFaces(v.ids(ids, 20000), v.str(name, 80))));
+  handle('ai:rejectFaces', (ids) => changed(who.rejectFaces(v.ids(ids, 20000))));
+  handle('ai:splitGroup', (grp, ids) => changed(who.splitGroup(v.id(grp), v.ids(ids, 20000))));
+  handle('ai:keepApart', (a, b) => who.keepApart(v.cluster(a), v.cluster(b)));
+  handle('ai:hideGroups', (ids, hidden) => who.hideGroups(v.ids(ids, 1000), v.bool(hidden)));
+  handle('ai:undo', (id) => changed(who.undo(v.id(id))));
   handle('ai:retry', () => {
     recognizer.window.lastError = null;
     recognizer.start();

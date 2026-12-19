@@ -6,6 +6,7 @@
 // - HEIC, RAW, TIFF use the Windows shell thumbnailer (the same code File Explorer runs
 //   on these files), rationed so it never holds up clicks (see os-thumbs.js).
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { BrowserWindow, ipcMain } = require('electron');
 const { shellThumbnail, videoFrame } = require('./os-thumbs');
@@ -17,6 +18,9 @@ const JOB_TIMEOUT_MS = 20000;
 const IDLE_CLOSE_MS = 30000;
 const MAX_DECODE_PIXELS = 120e6;
 const MAX_WAITING = 300;
+// Each decoder window decodes on one processor core; recognition gets a few of its own.
+const BACKGROUND_DECODERS = os.availableParallelism() >= 12 ? 4 : os.availableParallelism() >= 6 ? 2 : 1;
+const BACKGROUND_JOBS = BACKGROUND_DECODERS * 2;
 const CANCELLED = Symbol('cancelled');
 
 class SandboxedDecoder {
@@ -127,8 +131,10 @@ class Thumbs {
     this.inflight = new Map();
     this.active = 0;
     this.waiting = [];
+    this.background = { active: 0, waiting: [] }; // for face recognition: in order, never dropped
     this.failed = new Set();
     this.decoder = new SandboxedDecoder();
+    this.backgroundDecoders = Array.from({ length: BACKGROUND_DECODERS }, () => new SandboxedDecoder());
   }
 
   cacheFile(id, mtime, size) {
@@ -136,7 +142,7 @@ class Thumbs {
   }
 
   /** @returns {Promise<string|null>} path of a JPEG thumbnail, or null if none can be made. */
-  async get(id, size) {
+  async get(id, size, background = false) {
     const it = this.db.itemPath(id);
     if (!it) return null;
     const out = this.cacheFile(id, it.mtime, size);
@@ -147,8 +153,12 @@ class Thumbs {
     } catch {
       /* not cached yet */
     }
-    if (this.inflight.has(out)) return this.inflight.get(out);
-    const p = this.limit(() => this.make(id, it, out, size)).then((ok) => {
+    if (this.inflight.has(out)) {
+      const made = await this.inflight.get(out);
+      // The request it joined may have been dropped with the photo grid; recognition still needs it.
+      return made || !background || this.failed.has(out) ? made : this.get(id, size, true);
+    }
+    const p = (background ? this.limitBackground : this.limit).call(this, () => this.make(id, it, out, size, background)).then((ok) => {
       this.inflight.delete(out);
       if (ok === false) this.failed.add(out); // CANCELLED is not a failure: asked again later, it is made
       return ok === true ? out : null;
@@ -181,6 +191,25 @@ class Thumbs {
     });
   }
 
+  limitBackground(fn) {
+    const b = this.background;
+    return new Promise((resolve) => {
+      const run = async () => {
+        b.active++;
+        try {
+          resolve(await fn());
+        } catch {
+          resolve(false);
+        } finally {
+          b.active--;
+          b.waiting.shift()?.();
+        }
+      };
+      if (b.active < BACKGROUND_JOBS) run();
+      else b.waiting.push(run);
+    });
+  }
+
   /** Drops queued (not yet started) thumbnail jobs, e.g. when the photo grid is left. */
   cancelPending() {
     const n = this.waiting.length;
@@ -188,11 +217,12 @@ class Thumbs {
     return n;
   }
 
-  async make(id, it, out, size) {
+  async make(id, it, out, size, background = false) {
     let jpeg = null;
     const tooBig = it.width && it.height && it.width * it.height > MAX_DECODE_PIXELS;
     if (it.kind === 'photo' && BROWSER_IMAGE.has(it.ext) && !tooBig) {
-      jpeg = await this.decoder.decode(id, size);
+      const decoder = background ? this.backgroundDecoders.reduce((a, b) => (b.jobs.size < a.jobs.size ? b : a)) : this.decoder;
+      jpeg = await decoder.decode(id, size);
     }
     if (!jpeg && it.kind === 'video') jpeg = await videoFrame(it.path, size);
     if (!jpeg) {
@@ -250,7 +280,7 @@ class Thumbs {
   }
 
   stop() {
-    this.decoder.stop();
+    for (const d of [this.decoder, ...this.backgroundDecoders]) d.stop();
   }
 }
 

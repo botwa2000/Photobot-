@@ -1,7 +1,7 @@
 // Full-window viewer: photo/video, zoom & pan, filmstrip, details, tags and people.
 import { icon } from './icons.js';
 import { showEditMenu, copyOne, printItems } from './menu.js';
-import { faceStyle } from './pages.js';
+import { faceStyle } from './people.js';
 import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast, ask } from './util.js';
 
 export class Viewer {
@@ -203,7 +203,7 @@ export class Viewer {
       if (nf) {
         ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: this.peopleNames, ok: 'Save' }).then(async (name) => {
           if (!name) return;
-          await api.aiNameFace(+nf.dataset.nameFace, name);
+          await api.aiMoveFaces([+nf.dataset.nameFace], name);
           if (!this.peopleNames.includes(name)) this.peopleNames.push(name);
           await this.reload();
           toast(`Tagged ${name} — other photos of them will be recognised too`);
@@ -212,7 +212,7 @@ export class Viewer {
       }
       const rf = e.target.closest('[data-reject-face]');
       if (rf) {
-        api.aiRejectFace(+rf.dataset.rejectFace).then(() => this.reload());
+        api.aiRejectFaces([+rf.dataset.rejectFace]).then(() => this.reload());
         return;
       }
       const r = e.target.closest('[data-remove]');

@@ -1,9 +1,9 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { validateResult, similarity, FaceSet, OBJECT_TAGS } = require('../../src/main/recognition');
+const { validateResult, similarity, normalize, FaceSet, OBJECT_TAGS } = require('../../src/main/recognition');
 
-const vec = (seed) => Float32Array.from({ length: 1024 }, (_, i) => Math.abs(Math.sin(seed * 31 + i * (1 + seed / 7))));
+const vec = (seed) => Float32Array.from({ length: 128 }, (_, i) => Math.abs(Math.sin(seed * 31 + i * (1 + seed / 7))));
 
 test('analyzer results are validated before they are stored', () => {
   assert.equal(validateResult(null), null);
@@ -22,24 +22,26 @@ test('analyzer results are validated before they are stored', () => {
     objects: [{ label: 'x'.repeat(100), score: 1 }, { label: 'cat', score: NaN }],
   });
   assert.ok(bad.faces.length <= 50);
-  assert.ok(bad.faces.every((f) => f.emb.length === 1024));
+  assert.ok(bad.faces.every((f) => f.emb.length === 128));
   assert.equal(bad.objects.length, 0);
 });
 
 test('face similarity behaves like a similarity', () => {
-  const a = vec(1);
-  assert.equal(similarity(a, a), 1);
-  const s = similarity(a, vec(9));
+  const a = normalize(vec(1));
+  const b = normalize(vec(9));
+  assert.ok(Math.abs(similarity(a, a) - 1) < 1e-5);
+  const s = similarity(a, b);
   assert.ok(s >= 0 && s < 1);
-  assert.equal(similarity(a, vec(9)), similarity(vec(9), a));
+  assert.equal(similarity(a, b), similarity(b, a));
 });
 
 test('a person is matched against example faces, not an average', () => {
   const set = new FaceSet(3);
-  set.add(vec(1));
-  set.add(vec(2));
-  assert.ok(set.score(vec(1)) > set.score(vec(50)));
-  for (let i = 0; i < 10; i++) set.add(vec(100 + i));
+  const n = (x) => normalize(vec(x));
+  set.add(n(1));
+  set.add(n(2));
+  assert.ok(set.score(n(1)) > set.score(n(50)));
+  for (let i = 0; i < 10; i++) set.add(n(100 + i));
   assert.equal(set.list.length, 3, 'examples are capped');
 });
 
