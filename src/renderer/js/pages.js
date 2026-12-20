@@ -85,7 +85,7 @@ export async function renderFolders(el, { refreshNav }) {
   el.innerHTML = `
     <div class="page-head" style="align-items:flex-start">
       <div style="display:flex;flex-direction:column;gap:4px"><h1>Folders</h1>
-        <span class="muted">Photobot scans these folders and all their subfolders. Your files are never moved or changed.</span></div>
+        <span class="muted">BoniGallery scans these folders and all their subfolders. Your files are never moved or changed.</span></div>
       <button class="btn-primary" style="margin-left:auto;height:42px" data-add>${icon('plus')}Add folder</button>
     </div>
     <div class="folder-list">
@@ -95,7 +95,7 @@ export async function renderFolders(el, { refreshNav }) {
           <div class="fb"><b>${esc(f.path)}</b>${detail(f)}</div>
           <span class="status ${statusClass(f)}">${esc(statusLabel(f))}</span>
           <button class="btn-outline btn-sm" data-rescan="${f.id}">${icon('refresh', 14)}Rescan</button>
-          <button class="btn-outline btn-sm icon-btn" data-remove="${f.id}" aria-label="Remove folder" title="Remove from Photobot">${icon('x', 16)}</button>
+          <button class="btn-outline btn-sm icon-btn" data-remove="${f.id}" aria-label="Remove folder" title="Remove from BoniGallery">${icon('x', 16)}</button>
         </div>`).join('')}
       <button class="dropzone" data-add>${icon('plus')}Drop a folder here, or click to choose one</button>
     </div>
@@ -133,7 +133,7 @@ export async function renderFolders(el, { refreshNav }) {
       const f = folders.find((x) => x.id === +rm.dataset.remove);
       const ok = await confirmBox({
         title: 'Remove folder?', ok: 'Remove', danger: true,
-        message: `${f.path} and its ${num(f.itemCount)} items will be removed from Photobot. The files on your disk are not touched.`,
+        message: `${f.path} and its ${num(f.itemCount)} items will be removed from BoniGallery. The files on your disk are not touched.`,
       });
       if (!ok) return;
       await api.removeFolder(f.id);
@@ -167,7 +167,7 @@ function installHtml(r) {
   const prog = p.status === 'skipped'
     ? `Program files: not checked (${esc(p.reason)}).`
     : p.status === 'ok' ? `Program files: all ${num(p.files)} files match the build.`
-      : `Program files: ${esc(p.reason || '')}${p.missing.length ? ` ${p.missing.length} missing (${esc(p.missing.slice(0, 3).join(', '))}…)` : ''}${p.changed.length ? ` ${p.changed.length} modified (${esc(p.changed.slice(0, 3).join(', '))}…)` : ''}${p.extra.length ? ` ${p.extra.length} left over from an old version (${esc(p.extra.slice(0, 3).join(', '))}…)` : ''}. Reinstall Photobot to repair it — your library is kept.`;
+      : `Program files: ${esc(p.reason || '')}${p.missing.length ? ` ${p.missing.length} missing (${esc(p.missing.slice(0, 3).join(', '))}…)` : ''}${p.changed.length ? ` ${p.changed.length} modified (${esc(p.changed.slice(0, 3).join(', '))}…)` : ''}${p.extra.length ? ` ${p.extra.length} left over from an old version (${esc(p.extra.slice(0, 3).join(', '))}…)` : ''}. Reinstall BoniGallery to repair it — your library is kept.`;
   const data = r.data.status === 'ok' ? 'Your library data: healthy.' : `Your library data: ${esc(r.data.problems.join('; '))}`;
   return `${head}<p class="small">${prog}<br>${data}<br>Last checked ${esc(when)}.</p>`;
 }
@@ -188,7 +188,7 @@ export async function openDiagnostics(ready) {
   const ui = typeof window.__photobotUiState === 'function' ? window.__photobotUiState() : '';
   const show = (r) => {
     ta.value = r.text;
-    const saved = r.file ? ` It is also saved on your Desktop as "Photobot diagnostics.txt".` : '';
+    const saved = r.file ? ` It is also saved on your Desktop as "BoniGallery diagnostics.txt".` : '';
     note.textContent = (r.copied ? 'Copied to the clipboard — paste it into your message.'
       : "Couldn't copy automatically: click in the box, press Ctrl+A, then Ctrl+C.") + saved;
     ta.focus();
@@ -216,18 +216,18 @@ export async function renderSettings(el) {
         <p class="small" style="word-break:break-all">Index and thumbnails are stored in ${esc(info.dataDir)}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn-outline btn-sm" data-open-data>${icon('folder', 14)}Open data folder</button>
           <button class="btn-outline btn-sm" data-clear-cache>${icon('trash', 14)}Clear thumbnail cache</button></div>
-        <p class="small">Thumbnails of photos you delete or remove from Photobot are erased automatically.</p></div>
+        <p class="small">Thumbnails of photos you delete or remove from BoniGallery are erased automatically.</p></div>
       <div class="info-card"><h2>${icon('sparkle', 18)} Face recognition &amp; smart tags</h2>
         <div class="switch-row"><span class="t"><b>Recognise people and suggest tags</b><span>Runs entirely on this PC — nothing is uploaded</span></span>
           <button class="switch" role="switch" aria-checked="${!!s.smart}" aria-label="Recognise people and suggest tags" data-smart></button></div>
         <p class="small" id="ai-status">${esc(aiText(ai))}</p>
         <div class="bar" ${ai.enabled && ai.total && ai.done < ai.total ? '' : 'hidden'}><div class="bar-fill" id="ai-bar" style="width:${ai.total ? Math.floor((ai.done / ai.total) * 100) : 0}%"></div></div>
         <div><button class="btn-primary btn-sm" id="ai-retry" data-ai-retry ${ai.enabled && ai.error ? '' : 'hidden'}>Try again</button></div>
-        <p class="small">Face prints are biometric data. Photobot keeps them only in its own index on this PC and never writes them into your photos.</p>
+        <p class="small">Face prints are biometric data. BoniGallery keeps them only in its own index on this PC and never writes them into your photos.</p>
         <div><button class="btn-outline btn-sm" data-ai-delete>${icon('trash', 14)}Delete face data</button></div></div>
       <div class="info-card"><h2>Installation</h2>${installHtml(check)}
         <div><button class="btn-outline btn-sm" data-install-check>${icon('shield', 14)}Check now</button></div></div>
-      <div class="info-card"><h2>About Photobot</h2>
+      <div class="info-card"><h2>About BoniGallery</h2>
         <p>Version ${esc(info.version)}</p>
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
         <p class="small">Place names: GeoNames, licensed CC BY 4.0.</p>
@@ -258,7 +258,7 @@ export async function renderSettings(el) {
       try {
         const res = await Promise.race([
           api.setSettings({ smart: on }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error("Photobot's background process didn't answer within 15 seconds")), 15000)),
+          new Promise((_, reject) => setTimeout(() => reject(new Error("BoniGallery's background process didn't answer within 15 seconds")), 15000)),
         ]);
         if (!!res.smart !== on) throw new Error('the setting was not saved');
         toast(on ? 'Face recognition is on — photos are analysed in the background' : 'Face recognition paused');

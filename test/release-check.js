@@ -3,7 +3,7 @@
 //  2. ELECTRON_RUN_AS_NODE does not turn it into a Node.js interpreter,
 //  3. it really works: scans a library, serves its UI and makes thumbnails in the sandbox,
 //  4. (Windows/macOS) a modified app.asar is refused by ASAR integrity validation.
-// Usage: node test/release-check.js --exe dist/win-unpacked/Photobot.exe
+// Usage: node test/release-check.js --exe dist/win-unpacked/BoniGallery.exe
 const { spawn } = require('child_process');
 const assert = require('assert/strict');
 const fs = require('fs');

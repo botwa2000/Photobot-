@@ -1,6 +1,6 @@
 name: Build Windows installer
 
-# Every push to main builds and tests Photobot on Windows and attaches the installer
+# Every push to main builds and tests BoniGallery on Windows and attaches the installer
 # to the run (Actions → this run → Artifacts). Pushing a tag like v0.2.0 also publishes a
 # GitHub Release with the installer, SHA-256 checksums and a signed build-provenance attestation.
 #
@@ -66,7 +66,7 @@ jobs:
       - name: Verify security fuses of the release build
         shell: bash
         run: |
-          npx @electron/fuses read --app dist/win-unpacked/Photobot.exe | tee fuses.txt
+          npx @electron/fuses read --app dist/win-unpacked/BoniGallery.exe | tee fuses.txt
           for f in "RunAsNode is Disabled" "EnableNodeOptionsEnvironmentVariable is Disabled" \
                    "EnableNodeCliInspectArguments is Disabled" "EnableEmbeddedAsarIntegrityValidation is Enabled" \
                    "OnlyLoadAppFromAsar is Enabled" "GrantFileProtocolExtraPrivileges is Disabled"; do
@@ -74,23 +74,23 @@ jobs:
           done
 
       - name: Release build checks (works end to end; can't run as Node; tampered app.asar refused)
-        run: node test/release-check.js --exe dist/win-unpacked/Photobot.exe
+        run: node test/release-check.js --exe dist/win-unpacked/BoniGallery.exe
 
       - name: UI self-test of the release build (real clicks on the switch and Copy diagnostics)
-        run: node test/ui-selftest.js --exe dist/win-unpacked/Photobot.exe
+        run: node test/ui-selftest.js --exe dist/win-unpacked/BoniGallery.exe
 
       - name: Install, update-over-old and uninstall test (real installer, silent)
         shell: bash
-        run: node test/install-test.js dist/Photobot-Setup-*.exe
+        run: node test/install-test.js dist/BoniGallery-Setup-*.exe
 
       - name: Checksums
         shell: bash
-        run: cd dist && sha256sum Photobot-Setup-*.exe Photobot-Portable-*.exe | tee SHA256SUMS.txt
+        run: cd dist && sha256sum BoniGallery-Setup-*.exe BoniGallery-Portable-*.exe | tee SHA256SUMS.txt
 
       # Microsoft Store package (MSIX). It is left unsigned on purpose: the Store signs it.
       # The identity comes from Partner Center → the app → Product identity, stored as the
       # repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and MSSTORE_PUBLISHER_NAME
-      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "Photobot"). Without them a test
+      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "BoniGallery"). Without them a test
       # package is built that the Store would reject.
       - name: Build Microsoft Store package
         shell: bash
@@ -110,7 +110,7 @@ jobs:
             echo "::warning::No Store identity configured: the .appx is a test build and will be refused by Partner Center."
           fi
           npx electron-builder "${args[@]}"
-          ls -l dist/*.appx
+          ls -l dist/*.msix
 
       - name: Upload screenshots from the tests
         if: always()
@@ -124,9 +124,9 @@ jobs:
       - name: Upload installer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Photobot-Setup
+          name: BoniGallery-Setup
           path: |
-            dist/Photobot-Setup-*.exe
+            dist/BoniGallery-Setup-*.exe
             dist/SHA256SUMS.txt
           compression-level: 0
           if-no-files-found: error
@@ -134,9 +134,9 @@ jobs:
       - name: Upload portable version
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Photobot-Portable
+          name: BoniGallery-Portable
           path: |
-            dist/Photobot-Portable-*.exe
+            dist/BoniGallery-Portable-*.exe
             dist/SHA256SUMS.txt
           compression-level: 0
           if-no-files-found: error
@@ -144,8 +144,8 @@ jobs:
       - name: Upload Microsoft Store package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Photobot-Store
-          path: dist/Photobot-Store-*.appx
+          name: BoniGallery-Store
+          path: dist/BoniGallery-Store-*.msix
           compression-level: 0
           if-no-files-found: error
 
@@ -160,14 +160,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: Photobot-*
+          pattern: BoniGallery-*
           merge-multiple: true
           path: dist
 
       - name: Attest build provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: 'dist/Photobot-*.exe'
+          subject-path: 'dist/BoniGallery-*.exe'
 
       - name: Publish release
         env:
@@ -175,6 +175,40 @@ jobs:
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
         run: |
-          gh release create "$TAG" dist/Photobot-*.exe dist/SHA256SUMS.txt --repo "$REPO" \
-            --title "Photobot $TAG" \
-            --notes "Download **Photobot-Setup** and run it to install Photobot on Windows. Verify with SHA256SUMS.txt or \`gh attestation verify <file> --repo $REPO\`."
+          gh release create "$TAG" dist/BoniGallery-*.exe dist/SHA256SUMS.txt --repo "$REPO" \
+            --title "BoniGallery $TAG" \
+            --notes "Download **BoniGallery-Setup** and run it to install BoniGallery on Windows. Verify with SHA256SUMS.txt or \`gh attestation verify <file> --repo $REPO\`."
+
+  # Sends the Store package to Partner Center and starts certification, on every v* tag.
+  # Needs the repository variable MSSTORE_APP_ID (the app's Store ID, e.g. 9N…) and the secrets
+  # PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET and
+  # PARTNER_CENTER_SELLER_ID (see README → Microsoft Store). The app's first submission
+  # (age rating, listing, pricing) has to be completed once in Partner Center by hand.
+  store:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.MSSTORE_APP_ID != ''
+    needs: windows
+    runs-on: windows-latest
+    environment: microsoft-store
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: BoniGallery-Store
+          path: store
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Submit to the Microsoft Store
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          APP_ID: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          if [ -z "$CLIENT_SECRET" ]; then echo "::error::Partner Center secrets are missing."; exit 1; fi
+          msstore settings --enableTelemetry false
+          msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          pkg=$(ls store/*.msix | head -1)
+          echo "Submitting $pkg to app $APP_ID"
+          msstore publish "$pkg" --appId "$APP_ID" --replacePackages

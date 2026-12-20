@@ -113,7 +113,7 @@ async function renderOverview() {
     ${status.enabled ? '' : `
     <div class="info-card">
       <h2>${icon('sparkle', 18)} Recognise people automatically</h2>
-      <p>Photobot can find faces in your photos and recognise the same person again, entirely on this PC. Name someone once and their other photos are tagged for you. It can also suggest tags like <i>dog</i>, <i>car</i> or <i>cake</i>.</p>
+      <p>BoniGallery can find faces in your photos and recognise the same person again, entirely on this PC. Name someone once and their other photos are tagged for you. It can also suggest tags like <i>dog</i>, <i>car</i> or <i>cake</i>.</p>
       <div><button class="btn-primary" data-enable-ai>Turn on face recognition</button></div>
     </div>`}
     <div class="info-card">
@@ -267,7 +267,7 @@ function questionCard(q, count) {
 async function answer(q, what, names) {
   const ref = (c) => ({ kind: c.kind, id: c.id });
   if (what === 'same') return mergeParts([ref(q.a), ref(q.b)], [q.a, q.b].filter((c) => c.name), names);
-  if (what === 'different') return done(await api.aiKeepApart(ref(q.a), ref(q.b)), 'Different people. Photobot will remember.');
+  if (what === 'different') return done(await api.aiKeepApart(ref(q.a), ref(q.b)), 'Different people. BoniGallery will remember.');
   if (what === 'skip') ui.skipped.add(questionKey(q));
   else ui.view = ref(what === 'see-a' ? q.a : q.b);
   ui.sel.clear();
@@ -397,7 +397,7 @@ async function renderReview() {
     }
     if (hit('[data-out]')) {
       const r = c.kind === 'person' ? await api.aiRejectFaces(picked) : await api.aiSplitGroup(c.id, picked);
-      return done(r, `${plural(picked.length, 'face')} taken out. Photobot will remember.`);
+      return done(r, `${plural(picked.length, 'face')} taken out. BoniGallery will remember.`);
     }
     return undefined;
   };

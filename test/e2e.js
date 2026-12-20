@@ -1,5 +1,5 @@
 // End-to-end check: starts the real app on a copy of the sample library and drives the UI.
-// Usage: node test/e2e.js [--shots] [--exe path/to/Photobot.exe]
+// Usage: node test/e2e.js [--shots] [--exe path/to/BoniGallery.exe]
 // Linux needs a display (xvfb-run -a node test/e2e.js).
 const { _electron: electron } = require('playwright');
 const assert = require('assert/strict');

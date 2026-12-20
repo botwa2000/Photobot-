@@ -1,7 +1,7 @@
 // Runs the app's built-in UI self-test (PHOTOBOT_SELFTEST) against a real, fully
 // hardened build: real mouse clicks on the face-recognition switch and "Copy
 // diagnostics". Prints the report and fails if either doesn't work.
-// Usage: node test/ui-selftest.js --exe dist/win-unpacked/Photobot.exe
+// Usage: node test/ui-selftest.js --exe dist/win-unpacked/BoniGallery.exe
 const { spawn } = require('child_process');
 const assert = require('assert/strict');
 const fs = require('fs');

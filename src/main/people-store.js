@@ -6,7 +6,7 @@
 // How people are recognised:
 //  1. Seeds: a photo already tagged with exactly one person (by you, or saved in the file
 //     by Windows Photo Gallery, Lightroom, Picasa…) that shows exactly one face teaches
-//     Photobot that person's face.
+//     BoniGallery that person's face.
 //  2. A new face that closely matches a known person is tagged automatically.
 //  3. Other faces are grouped with similar faces; you name a group once on the People page.
 //  A face goes to whoever it fits best, also if that is a bigger unnamed group: brothers and
@@ -25,7 +25,7 @@ const AUTO_MATCH = 0.6; // to tag a face as a known person
 const GROUP_MATCH = 0.6; // to put unknown faces in the same group
 const LEARN_MATCH = 0.7; // an automatically tagged face this sure also becomes an example
 const SAME_CLUSTER = 0.5; // average similarity at which two unnamed groups are joined on their own
-const SUGGEST_CLUSTER = 0.34; // … and at which Photobot asks "Same person?"
+const SUGGEST_CLUSTER = 0.34; // … and at which BoniGallery asks "Same person?"
 const RIVAL_MIN = 8; // unnamed groups with this many faces compete with named people for a face
 const MAX_UNDO = 20;
 

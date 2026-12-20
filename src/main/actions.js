@@ -7,7 +7,7 @@ const { BrowserWindow, clipboard, ClipboardItem, shell } = require('electron');
 const { kindOf } = require('./metadata');
 const { APP_ORIGIN } = require('./security');
 
-// Editors Photobot offers when installed (found via Windows "App Paths", the
+// Editors BoniGallery offers when installed (found via Windows "App Paths", the
 // registry list Windows itself uses to start programs by name).
 const KNOWN_EDITORS = [
   { match: /^mspaint\.exe$/i, name: 'Paint', photos: true },

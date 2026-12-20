@@ -325,7 +325,7 @@ async function check(name, fn) {
       await page.waitForSelector('#view-page .chip[aria-pressed="true"]:has-text("Dark")');
       await page.click('[data-diagnostics]');
       await page.waitForSelector('#diag[open]', { timeout: 5000 });
-      await page.waitForFunction(() => document.querySelector('#diag-text').value.startsWith('Photobot'), null, { timeout: 15000 });
+      await page.waitForFunction(() => document.querySelector('#diag-text').value.startsWith('BoniGallery'), null, { timeout: 15000 });
       await page.click('#diag-close');
       await page.waitForFunction(() => !document.querySelector('#diag[open]'));
     });

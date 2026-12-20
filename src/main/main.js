@@ -17,8 +17,20 @@ const { Watchdog } = require('./watchdog');
 
 const { v } = sec;
 
-// Tests (and power users) can point Photobot at a separate data folder.
+// Tests (and power users) can point BoniGallery at a separate data folder.
 if (process.env.PHOTOBOT_DATA_DIR) app.setPath('userData', path.resolve(process.env.PHOTOBOT_DATA_DIR));
+else moveOldDataFolder('Photobot');
+
+/** The app was called Photobot before: carry its library, thumbnails and settings over to the new folder once. */
+function moveOldDataFolder(oldName) {
+  try {
+    const now = app.getPath('userData');
+    const old = path.join(path.dirname(now), oldName);
+    if (old.toLowerCase() !== now.toLowerCase() && fs.existsSync(old) && !fs.existsSync(now)) fs.renameSync(old, now);
+  } catch {
+    // The old folder is in use or locked: start with a fresh one rather than not starting.
+  }
+}
 // Lets the freeze watchdog read the call stack of a page that stopped answering.
 app.commandLine.appendSwitch('enable-features', 'DocumentPolicyIncludeJSCallStacksInCrashReports');
 
@@ -26,7 +38,7 @@ app.commandLine.appendSwitch('enable-features', 'DocumentPolicyIncludeJSCallStac
 // pb://   serves thumbnails and indexed media to the UI. No fetch() support: pages
 //         can only use these URLs in <img>/<video>, never read them from script.
 protocol.registerSchemesAsPrivileged([
-  // supportFetchAPI lets the hidden analyzer load its model files; app:// only serves Photobot's own code.
+  // supportFetchAPI lets the hidden analyzer load its model files; app:// only serves BoniGallery's own code.
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'pb', privileges: { standard: true, secure: true, stream: true, corsEnabled: true } },
 ]);
@@ -71,7 +83,7 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-/** Errors also go to %APPDATA%\\Photobot\\photobot.log (kept under 1 MB) for troubleshooting. */
+/** Errors also go to %APPDATA%\\BoniGallery\\photobot.log (kept under 1 MB) for troubleshooting. */
 function startLog(dataDir) {
   const file = path.join(dataDir, 'photobot.log');
   try {
@@ -91,7 +103,7 @@ function startLog(dataDir) {
   logInfo = (msg) => write('INFO', [msg]);
   process.on('uncaughtException', (e) => write('FATAL', [e]));
   process.on('unhandledRejection', (e) => write('ERROR', ['unhandled rejection', e instanceof Error ? e : String(e)]));
-  write('INFO', [`Photobot ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
+  write('INFO', [`BoniGallery ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
 }
 
 function start() {
@@ -168,7 +180,7 @@ function start() {
     if (previous !== app.getVersion() || process.env.PHOTOBOT_FORCE_INSTALL_CHECK) installCheck(previous, true);
   }, 3000);
 
-  // Catch up with anything that changed while Photobot was closed, and drop
+  // Catch up with anything that changed while BoniGallery was closed, and drop
   // thumbnails of photos that are gone.
   setTimeout(() => {
     scanner.scanAll();
@@ -202,7 +214,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: 'Photobot',
+    title: 'BoniGallery',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111418' : '#F6F7F9',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -470,7 +482,7 @@ function registerIpc() {
     let list;
     if (paths === undefined || paths === null || (Array.isArray(paths) && paths.length === 0)) {
       // Chosen by the user in the system dialog: network folders are allowed here.
-      const r = await dialog.showOpenDialog(win, { title: 'Add a folder to Photobot', properties: ['openDirectory', 'multiSelections'] });
+      const r = await dialog.showOpenDialog(win, { title: 'Add a folder to BoniGallery', properties: ['openDirectory', 'multiSelections'] });
       if (r.canceled) return [];
       list = r.filePaths.map((p) => path.resolve(p));
     } else {
@@ -572,7 +584,7 @@ function registerIpc() {
     recognizer.deleteAll();
     send('library:changed');
   });
-  const compressDir = () => db.getSetting('compressDir', null) || process.env.PHOTOBOT_COMPRESS_DIR || path.join(app.getPath('pictures'), 'Photobot compressed');
+  const compressDir = () => db.getSetting('compressDir', null) || process.env.PHOTOBOT_COMPRESS_DIR || path.join(app.getPath('pictures'), 'BoniGallery compressed');
   handle('compress:info', () => ({ outDir: compressDir(), video: !!ffmpegPath(), levels: LEVELS, status: compressor.status() }));
   handle('compress:chooseDir', async () => {
     // The output folder is only ever chosen in the system dialog, never sent by the window.
@@ -671,7 +683,7 @@ async function selfTest(outFile) {
 }
 
 /**
- * Builds the report, copies it to the clipboard and saves it as "Photobot diagnostics.txt"
+ * Builds the report, copies it to the clipboard and saves it as "BoniGallery diagnostics.txt"
  * on the Desktop, so it can be sent even if copying fails.
  */
 async function saveDiagnostics(ui) {
@@ -686,7 +698,7 @@ async function saveDiagnostics(ui) {
   }
   let file = null;
   try {
-    file = path.join(app.getPath('desktop'), 'Photobot diagnostics.txt');
+    file = path.join(app.getPath('desktop'), 'BoniGallery diagnostics.txt');
     await fs.promises.writeFile(file, text.replace(/\n/g, '\r\n'), 'utf8');
   } catch (e) {
     console.error('saving diagnostics failed', e);
@@ -730,7 +742,7 @@ async function diagnostics() {
   }
   const s = settings();
   return redact([
-    `Photobot ${app.getVersion()} (${app.isPackaged ? 'installed' : 'development'})`,
+    `BoniGallery ${app.getVersion()} (${app.isPackaged ? 'installed' : 'development'})`,
     `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, Node ${process.versions.node}`,
     `Windows ${process.getSystemVersion?.() || process.platform} ${process.arch}`,
     `GPU features: ${JSON.stringify(app.getGPUFeatureStatus())}`,

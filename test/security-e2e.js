@@ -1,5 +1,5 @@
 // Security tests: runs the real app against hostile files and tries common attacks.
-// Usage: node test/security-e2e.js [--exe path/to/Photobot.exe]   (Linux: xvfb-run -a …)
+// Usage: node test/security-e2e.js [--exe path/to/BoniGallery.exe]   (Linux: xvfb-run -a …)
 const { _electron: electron } = require('playwright');
 const assert = require('assert/strict');
 const fs = require('fs');

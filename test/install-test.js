@@ -1,7 +1,7 @@
-// Windows only: really installs Photobot with the NSIS installer (silent, per-user),
+// Windows only: really installs BoniGallery with the NSIS installer (silent, per-user),
 // checks the installation, plants a leftover file, installs again over it (the update
 // path), verifies the leftover is gone, the check passes and the library survived, then
-// uninstalls. Usage: node test/install-test.js dist/Photobot-Setup-X.Y.Z.exe
+// uninstalls. Usage: node test/install-test.js dist/BoniGallery-Setup-X.Y.Z.exe
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -14,8 +14,8 @@ if (process.platform !== 'win32') {
   process.exit(0);
 }
 const setup = path.resolve(process.argv[2]);
-const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', 'Photobot');
-const exe = path.join(installDir, 'Photobot.exe');
+const installDir = path.join(process.env.LOCALAPPDATA, 'Programs', 'BoniGallery');
+const exe = path.join(installDir, 'BoniGallery.exe');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'pb-install-'));
 const DATA = path.join(TMP, 'data');
 const LIB = path.join(TMP, 'library');
@@ -59,7 +59,7 @@ async function runAndCheck(label) {
 (async () => {
   try {
     install();
-    assert.ok(fs.existsSync(exe), 'Photobot.exe not installed');
+    assert.ok(fs.existsSync(exe), 'BoniGallery.exe not installed');
     console.log(`  ok - installed to ${installDir}`);
 
     let rep = await runAndCheck('fresh install');
@@ -81,11 +81,11 @@ async function runAndCheck(label) {
     assert.equal(setting('installCheck').items, itemsBefore, 'library changed during the update');
     console.log('  ok - installing over the old version removed the leftover, the check passes, the library is intact');
 
-    const uninstaller = path.join(installDir, 'Uninstall Photobot.exe');
+    const uninstaller = path.join(installDir, 'Uninstall BoniGallery.exe');
     const u = spawnSync(uninstaller, ['/S'], { stdio: 'inherit', timeout: 300000 });
     assert.equal(u.status, 0);
     for (let i = 0; i < 60 && fs.existsSync(exe); i++) await sleep(500);
-    assert.ok(!fs.existsSync(exe), 'uninstall left Photobot.exe behind');
+    assert.ok(!fs.existsSync(exe), 'uninstall left BoniGallery.exe behind');
     assert.ok(fs.existsSync(path.join(DATA, 'photobot.db')), 'uninstall must keep the library data');
     console.log('  ok - uninstall removes the program and keeps the library data');
     console.log('\nInstall/update checks passed.');

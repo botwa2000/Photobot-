@@ -3,7 +3,7 @@
 //
 // A hidden, sandboxed window runs the models (see renderer/js/analyzer.js) on each
 // photo's thumbnail and returns face boxes, face prints (embeddings) and object
-// labels. Everything stays in Photobot's local database; nothing leaves the PC.
+// labels. Everything stays in BoniGallery's local database; nothing leaves the PC.
 // Who is who is decided in people-store.js.
 const fs = require('fs');
 const path = require('path');
@@ -183,7 +183,7 @@ class Recognizer extends EventEmitter {
     this.window.stop();
   }
 
-  /** Photobot is closing: nothing may open the hidden window again. */
+  /** BoniGallery is closing: nothing may open the hidden window again. */
   close() {
     this.closed = true;
     this.stop();

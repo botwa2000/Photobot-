@@ -1,9 +1,9 @@
 {
   "name": "photobot",
-  "productName": "Photobot",
+  "productName": "BoniGallery",
   "version": "0.5.0",
-  "description": "Photobot — a private photo & video gallery for Windows",
-  "author": "Photobot",
+  "description": "BoniGallery — a private photo & video gallery for Windows",
+  "author": "BoniGallery",
   "private": true,
   "main": "src/main/main.js",
   "scripts": {
@@ -33,8 +33,8 @@
   },
   "build": {
     "appId": "com.photobot.gallery",
-    "productName": "Photobot",
-    "copyright": "Photobot",
+    "productName": "BoniGallery",
+    "copyright": "BoniGallery",
     "directories": {
       "output": "dist",
       "buildResources": "build"
@@ -65,10 +65,10 @@
         }
       ],
       "icon": "build/icon.png",
-      "artifactName": "Photobot-Setup-${version}.${ext}"
+      "artifactName": "BoniGallery-Setup-${version}.${ext}"
     },
     "portable": {
-      "artifactName": "Photobot-Portable-${version}.${ext}"
+      "artifactName": "BoniGallery-Portable-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -76,20 +76,20 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Photobot",
+      "shortcutName": "BoniGallery",
       "deleteAppDataOnUninstall": false
     },
     "appx": {
-      "applicationId": "Photobot",
-      "displayName": "Photobot",
-      "publisherDisplayName": "Photobot",
-      "identityName": "Photobot",
+      "applicationId": "BoniGallery",
+      "displayName": "BoniGallery",
+      "publisherDisplayName": "BoniGallery",
+      "identityName": "BoniGallery",
       "backgroundColor": "transparent",
       "languages": [
         "en-US"
       ],
       "showNameOnTiles": false,
-      "artifactName": "Photobot-Store-${version}.${ext}"
+      "artifactName": "BoniGallery-Store-${version}.msix"
     },
     "linux": {
       "target": [

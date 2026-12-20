@@ -1,6 +1,6 @@
 'use strict';
 // Builds the EXIF and XMP blocks written into compressed JPEGs, so a compressed copy
-// keeps its date, camera, GPS location, tags and people. Values come from Photobot's
+// keeps its date, camera, GPS location, tags and people. Values come from BoniGallery's
 // own index (already validated), never copied byte-for-byte from the original file.
 
 const ASCII = 2;
@@ -82,7 +82,7 @@ function buildExif(meta) {
   // Layout: TIFF header (8) | IFD0 | Exif IFD | GPS IFD — offsets computed in two passes.
   const ifd0 = [
     { tag: 0x0112, type: SHORT, values: [1] },
-    { tag: 0x0131, type: ASCII, values: 'Photobot' },
+    { tag: 0x0131, type: ASCII, values: 'BoniGallery' },
   ];
   if (meta.camera) ifd0.push({ tag: 0x0110, type: ASCII, values: clean(meta.camera, 100) });
   const exif = [];

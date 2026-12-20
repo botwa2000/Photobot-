@@ -1,5 +1,5 @@
 'use strict';
-// Central security policy for Photobot. See SECURITY.md for the threat model.
+// Central security policy for BoniGallery. See SECURITY.md for the threat model.
 const path = require('path');
 const { shell } = require('electron');
 
