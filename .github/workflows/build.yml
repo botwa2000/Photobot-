@@ -207,8 +207,8 @@ jobs:
           APP_ID: ${{ vars.MSSTORE_APP_ID }}
         run: |
           if [ -z "$CLIENT_SECRET" ]; then echo "::error::Partner Center secrets are missing."; exit 1; fi
-          msstore settings --enableTelemetry false
           msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          msstore settings --enableTelemetry false
           pkg=$(ls store/*.msix | head -1)
           echo "Submitting $pkg to app $APP_ID"
           msstore publish "$pkg" --appId "$APP_ID" --replacePackages

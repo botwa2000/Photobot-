@@ -1,0 +1,47 @@
+name: Check Microsoft Store access
+
+# Read-only check that the Partner Center secrets work: signs in to the Store submission API
+# and looks up the app. Submits nothing. Runs when this file changes, or by hand.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/store-check.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Which secrets are set (names only)
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+        run: |
+          missing=0
+          for n in TENANT_ID CLIENT_ID CLIENT_SECRET SELLER_ID; do
+            if [ -n "${!n}" ]; then echo "PARTNER_CENTER_$n: set"; else echo "PARTNER_CENTER_$n: MISSING"; missing=1; fi
+          done
+          [ $missing = 0 ] || { echo "::error::Some Partner Center secrets are missing."; exit 1; }
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Sign in to the Store API and look up the app
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          APP_ID: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          msstore reconfigure --verbose --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          msstore settings --enableTelemetry false
+          msstore apps list
+          if [ -n "$APP_ID" ]; then msstore apps get "$APP_ID"; msstore submission status "$APP_ID" || true; fi
