@@ -1,8 +1,8 @@
 # Black-box Windows UI driver for test/real-click.js.
 # Finds controls through Windows UI Automation (the accessibility interface screen
 # readers use) and clicks them with the REAL mouse cursor (SendInput), so every click
-# travels the same path as a person's: Windows -> Photobot's UI thread -> the page.
-# Nothing inside Photobot is hooked or injected.
+# travels the same path as a person's: Windows -> BoniGallery's UI thread -> the page.
+# Nothing inside BoniGallery is hooked or injected.
 #
 #   ui.ps1 -ProcessId 123 -Action find  -Name "Settings"
 #   ui.ps1 -ProcessId 123 -Action click -Name "Recognise people and suggest tags"
@@ -42,11 +42,11 @@ function Get-MainWindow {
   $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $ProcessId)
   for ($i = 0; $i -lt 40; $i++) {
     foreach ($w in $A::RootElement.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)) {
-      if ($w.Current.Name -like '*Photobot*' -and $w.Current.BoundingRectangle.Width -gt 200) { return $w }
+      if ($w.Current.Name -like '*BoniGallery*' -and $w.Current.BoundingRectangle.Width -gt 200) { return $w }
     }
     Start-Sleep -Milliseconds 250
   }
-  throw "Photobot window of process $ProcessId not found"
+  throw "BoniGallery window of process $ProcessId not found"
 }
 
 function Find-Control([string]$name) {

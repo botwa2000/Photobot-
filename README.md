@@ -1,22 +1,24 @@
-# Photobot
+# BoniGallery
 
-A private photo and video gallery for Windows. Add your folders and Photobot finds every photo and video inside them, including all subfolders. Browse them by year, month or day, find them by people, places and tags, and view them full screen. Everything stays on your PC.
+A private photo and video gallery for Windows. Add your folders and BoniGallery finds every photo and video inside them, including all subfolders. Browse them by year, month or day, find them by people, places and tags, and view them full screen. Everything stays on your PC.
 
 ## Install
 
-1. Open the [**Releases**](../../releases) page and download **Photobot-Setup-x.y.z.exe**.
-   You can also open the latest run under [**Actions**](../../actions) and download **Photobot-Windows** under *Artifacts* (it's a zip that contains the installer).
-2. Run the installer. Photobot isn't code-signed, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
-3. Start Photobot from the Start menu or the desktop shortcut.
+1. Open the [**Releases**](../../releases) page and download **BoniGallery-Setup-x.y.z.exe**.
+   You can also open the latest run under [**Actions**](../../actions) and download **BoniGallery-Setup** under *Artifacts* (it's a zip that contains the installer).
+2. Run the installer. BoniGallery isn't code-signed, so Windows SmartScreen may show "Windows protected your PC". Click **More info → Run anyway**.
+3. Start BoniGallery from the Start menu or the desktop shortcut.
 
-There is also **Photobot-Portable-x.y.z.exe**, which runs without installing.
+There is also **BoniGallery-Portable-x.y.z.exe**, which runs without installing.
 
-On first start Photobot adds **`D:\Pictures`** automatically (if that folder exists) and starts scanning. You can add more folders under **Folders → Add folder**, or drag them from File Explorer onto the window.
+On first start, add your Pictures folder or choose another one. You can add more folders under **Folders → Add folder**, or drag them from File Explorer onto the window.
+
+**Coming from Photobot?** BoniGallery is the new name of Photobot (since version 1.0). On its first start it takes over your library with all names, tags, favorites and thumbnails. The old folder `%APPDATA%\Photobot`, including any face data in it, stays as it was. Delete it once you are happy with BoniGallery.
 
 ## What it does
 
 - **Library**: all photos and videos, newest first. View them by **Years**, **Months**, **Days** or **All**, as a **list** or as **small / medium / large** thumbnails. The year bar on the right jumps through time.
-- **Viewer**: full-size photos with zoom (mouse wheel, double-click) and pan, and videos with playback. Includes a filmstrip, slideshow, rotate (stored in Photobot; your file isn't changed), favorites, "Show in folder", "Open with default app" and delete (to the Recycle Bin).
+- **Viewer**: full-size photos with zoom (mouse wheel, double-click) and pan, and videos with playback. Includes a filmstrip, slideshow, rotate (stored in BoniGallery; your file isn't changed), favorites, "Show in folder", "Open with default app" and delete (to the Recycle Bin).
 - **Details**: date taken, camera settings, place, people, tags and file info.
 - **Search**: type a name, place, tag, camera, year or any word. Suggestions turn into filter chips you can combine, for example *Anna + Lisbon + 2026*.
 - **Filters**: photos/videos, favorites, people, places, tags, camera, date range and folder.
@@ -32,7 +34,7 @@ On first start Photobot adds **`D:\Pictures`** automatically (if that folder exi
   | **Medium** | up to 2560 px, JPEG 80% | H.264 CRF 27, up to 1080p | 70–85% |
   | **Small files** | up to 1600 px, JPEG 65% | H.264 CRF 31, up to 720p | 85–95% |
 
-  By default the compressed copies go to `Pictures\Photobot compressed` (you can change the folder), and the originals are left as they are. **Replace the originals** saves disk space: each original goes to the Recycle Bin, but only after its smaller version has been written. Date taken, GPS place, camera, tags and people are written into the new files, and file dates are kept. A file that wouldn't get at least 5% smaller is skipped. Videos are converted with the bundled FFmpeg at low priority, and you can stop at any time.
+  By default the compressed copies go to `Pictures\BoniGallery compressed` (you can change the folder), and the originals are left as they are. **Replace the originals** saves disk space: each original goes to the Recycle Bin, but only after its smaller version has been written. Date taken, GPS place, camera, tags and people are written into the new files, and file dates are kept. A file that wouldn't get at least 5% smaller is skipped. Videos are converted with the bundled FFmpeg at low priority, and you can stop at any time.
 - **Timeline**: hover over the year bar on the right to see every month and the date under the pointer (the exact day in Days view), then click or drag to jump. The date bar at the top opens a calendar where days with photos are highlighted.
 - **Face recognition & smart tags** (optional, off by default, Settings): finds faces on your PC and groups the same person under "Who is this?". Name them once and their photos are tagged, and new photos are recognised automatically. On the People page you answer "Same person?" questions, merge people who were recognised twice, review someone's faces and split off wrong ones ("Select similar" finds the rest), hide strangers, and undo any of it. It also suggests tags like *dog*, *car*, *cake* or *boat*. Everything runs offline, with a graphics card when available. "Delete face data" removes it all.
 - **Folders**: scans all subfolders, notices new, changed and deleted files while running, handles drives that are unplugged, and lets you choose which file types to include.
@@ -42,17 +44,17 @@ Supported files: JPG, PNG, HEIC/HEIF, AVIF, WEBP, GIF, BMP, TIFF, RAW (DNG, CR2,
 
 ### Security
 
-Photobot treats every file it scans as potentially hostile. Images are decoded only in a sandboxed process, and metadata is parsed in memory-limited workers. The window has no Node.js access and a strict Content-Security-Policy. All network access is blocked, and the shipped exe is locked with Electron fuses. Every build runs a suite of attack tests on Windows. See [SECURITY.md](SECURITY.md) for the full threat model.
+BoniGallery treats every file it scans as potentially hostile. Images are decoded only in a sandboxed process, and metadata is parsed in memory-limited workers. The window has no Node.js access and a strict Content-Security-Policy. All network access is blocked, and the shipped exe is locked with Electron fuses. Every build runs a suite of attack tests on Windows. See [SECURITY.md](SECURITY.md) for the full threat model.
 
-To check a download before you run it, compare its hash with `SHA256SUMS.txt` from the release (in PowerShell: `Get-FileHash .\Photobot-Setup-*.exe`).
+To check a download before you run it, compare its hash with `SHA256SUMS.txt` from the release (in PowerShell: `Get-FileHash .\BoniGallery-Setup-*.exe`).
 
 ### Privacy
 
-Photobot never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything.
+BoniGallery never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\BoniGallery` (Microsoft Store version: `%LOCALAPPDATA%\Packages\Bonifatus.BoniGallery_d1qeh94jwjyq6`). Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder; delete it to remove everything. Windows removes the Store version's data when you uninstall it. See the [privacy policy](PRIVACY.md).
 
 ### Troubleshooting
 
-Press **Ctrl+Shift+D** at any time, even if the window seems stuck. It copies a diagnostics report and saves it on your Desktop as `Photobot diagnostics.txt`. Photobot also records in its log when the window stops responding, and why.
+Press **Ctrl+Shift+D** at any time, even if the window seems stuck. It copies a diagnostics report and saves it on your Desktop as `BoniGallery diagnostics.txt`. BoniGallery also records in its log when the window stops responding, and why.
 
 ### Keyboard
 
@@ -70,7 +72,8 @@ node test/e2e.js           # end-to-end test (drives the real app; on Linux use 
 node test/people-e2e.js    # People page: merge, split, undo
 node test/security-e2e.js  # attack tests: hostile files, XSS, IPC, navigation, network
 npm run dist:test          # packaged test build (debugger fuse on) for the tests above
-npm run dist         # build the Windows installer into dist/ (on Windows)
+npm run dist         # build the Windows installer and the Store package into dist/ (on Windows)
+npm run dist:store   # only the Microsoft Store package
 ```
 
 Code layout:

@@ -14,11 +14,22 @@ const { runInstallCheck } = require('./installcheck');
 const { Compressor, LEVELS, ffmpegPath } = require('./compress');
 const osThumbs = require('./os-thumbs');
 const { Watchdog } = require('./watchdog');
+const { dataFolders, findPrevious, isInUse, takeOver } = require('./data-folder');
 
 const { v } = sec;
 
-// Tests (and power users) can point Photobot at a separate data folder.
-if (process.env.PHOTOBOT_DATA_DIR) app.setPath('userData', path.resolve(process.env.PHOTOBOT_DATA_DIR));
+// Tests (and power users) can point BoniGallery at a separate data folder.
+const folders = dataFolders({
+  appData: app.getPath('appData'),
+  localAppData: process.env.LOCALAPPDATA || app.getPath('appData'),
+  store: !!process.windowsStore,
+});
+if (process.env.PHOTOBOT_DATA_DIR) {
+  folders.dir = path.resolve(process.env.PHOTOBOT_DATA_DIR);
+  folders.previous = process.env.PHOTOBOT_PREVIOUS_DIR ? [path.resolve(process.env.PHOTOBOT_PREVIOUS_DIR)] : [];
+}
+fs.mkdirSync(folders.dir, { recursive: true, mode: 0o700 });
+app.setPath('userData', folders.dir);
 // Lets the freeze watchdog read the call stack of a page that stopped answering.
 app.commandLine.appendSwitch('enable-features', 'DocumentPolicyIncludeJSCallStacksInCrashReports');
 
@@ -26,7 +37,7 @@ app.commandLine.appendSwitch('enable-features', 'DocumentPolicyIncludeJSCallStac
 // pb://   serves thumbnails and indexed media to the UI. No fetch() support: pages
 //         can only use these URLs in <img>/<video>, never read them from script.
 protocol.registerSchemesAsPrivileged([
-  // supportFetchAPI lets the hidden analyzer load its model files; app:// only serves Photobot's own code.
+  // supportFetchAPI lets the hidden analyzer load its model files; app:// only serves BoniGallery's own code.
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true } },
   { scheme: 'pb', privileges: { standard: true, secure: true, stream: true, corsEnabled: true } },
 ]);
@@ -62,7 +73,8 @@ if (!app.requestSingleInstanceLock()) {
       win.focus();
     }
   });
-  app.whenReady().then(start);
+  // Before anything else is opened, so the library of the earlier version is in place.
+  app.whenReady().then(() => takeOverPrevious() && start());
 }
 
 app.on('window-all-closed', () => {
@@ -71,7 +83,7 @@ app.on('window-all-closed', () => {
   app.quit();
 });
 
-/** Errors also go to %APPDATA%\\Photobot\\photobot.log (kept under 1 MB) for troubleshooting. */
+/** Errors also go to photobot.log in the data folder (kept under 1 MB) for troubleshooting. */
 function startLog(dataDir) {
   const file = path.join(dataDir, 'photobot.log');
   try {
@@ -91,7 +103,36 @@ function startLog(dataDir) {
   logInfo = (msg) => write('INFO', [msg]);
   process.on('uncaughtException', (e) => write('FATAL', [e]));
   process.on('unhandledRejection', (e) => write('ERROR', ['unhandled rejection', e instanceof Error ? e : String(e)]));
-  write('INFO', [`Photobot ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
+  write('INFO', [`BoniGallery ${app.getVersion()} started on ${process.platform} ${process.getSystemVersion?.() || ''}`]);
+}
+
+/** @returns {boolean} false when the person chose to quit instead */
+function takeOverPrevious() {
+  const from = findPrevious(folders);
+  if (!from) return true;
+  while (isInUse(from)) {
+    const choice = dialog.showMessageBoxSync({
+      type: 'info', buttons: ['Try again', 'Quit'], defaultId: 0, cancelId: 1, noLink: true, title: 'BoniGallery',
+      message: 'Please close Photobot first',
+      detail: 'Photobot is now called BoniGallery. Once Photobot is closed, BoniGallery takes over your library with all names, tags and favorites.',
+    });
+    if (choice !== 0) {
+      app.quit();
+      return false;
+    }
+  }
+  try {
+    takeOver(from, folders.dir);
+  } catch (e) {
+    // Never start with an empty library in its place: nothing was changed, so it can be tried again.
+    dialog.showMessageBoxSync({
+      type: 'error', buttons: ['Quit'], title: 'BoniGallery', message: "Your earlier library couldn't be taken over",
+      detail: `${e.message}\n\nNothing was changed. It is still in ${from}`,
+    });
+    app.quit();
+    return false;
+  }
+  return true;
 }
 
 function start() {
@@ -107,6 +148,7 @@ function start() {
     /* Windows: %APPDATA% is already private to the user */
   }
   thumbs = new Thumbs(path.join(dataDir, 'thumbs'), db);
+  thumbs.adoptFrom(db.getSetting('previousThumbs', null), () => db.setSetting('previousThumbs', null));
   scanner = new Scanner(db, settings);
   recognizer = new Recognizer(db, settings);
   compressor = new Compressor({ db, thumbs });
@@ -168,7 +210,7 @@ function start() {
     if (previous !== app.getVersion() || process.env.PHOTOBOT_FORCE_INSTALL_CHECK) installCheck(previous, true);
   }, 3000);
 
-  // Catch up with anything that changed while Photobot was closed, and drop
+  // Catch up with anything that changed while BoniGallery was closed, and drop
   // thumbnails of photos that are gone.
   setTimeout(() => {
     scanner.scanAll();
@@ -202,7 +244,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     show: false,
-    title: 'Photobot',
+    title: 'BoniGallery',
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#111418' : '#F6F7F9',
     icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
     autoHideMenuBar: true,
@@ -470,9 +512,11 @@ function registerIpc() {
     let list;
     if (paths === undefined || paths === null || (Array.isArray(paths) && paths.length === 0)) {
       // Chosen by the user in the system dialog: network folders are allowed here.
-      const r = await dialog.showOpenDialog(win, { title: 'Add a folder to Photobot', properties: ['openDirectory', 'multiSelections'] });
+      const r = await dialog.showOpenDialog(win, { title: 'Add a folder to BoniGallery', properties: ['openDirectory', 'multiSelections'] });
       if (r.canceled) return [];
       list = r.filePaths.map((p) => path.resolve(p));
+    } else if (paths === 'pictures') {
+      list = [app.getPath('pictures')];
     } else {
       list = v.folderPaths(paths);
     }
@@ -572,7 +616,7 @@ function registerIpc() {
     recognizer.deleteAll();
     send('library:changed');
   });
-  const compressDir = () => db.getSetting('compressDir', null) || process.env.PHOTOBOT_COMPRESS_DIR || path.join(app.getPath('pictures'), 'Photobot compressed');
+  const compressDir = () => db.getSetting('compressDir', null) || process.env.PHOTOBOT_COMPRESS_DIR || defaultCompressDir();
   handle('compress:info', () => ({ outDir: compressDir(), video: !!ffmpegPath(), levels: LEVELS, status: compressor.status() }));
   handle('compress:chooseDir', async () => {
     // The output folder is only ever chosen in the system dialog, never sent by the window.
@@ -597,6 +641,10 @@ function registerIpc() {
   });
   handle('compress:cancel', () => compressor.cancel());
   handle('compress:openDir', () => shell.openPath(compressDir()));
+  handle('app:openText', (which) => {
+    const name = v.oneOf(which, ['PRIVACY.txt', 'THIRD-PARTY-NOTICES.txt']);
+    return shell.openPath(app.isPackaged ? path.join(process.resourcesPath, name) : path.join(__dirname, '..', '..', name.replace('PRIVACY.txt', 'PRIVACY.md')));
+  });
   handle('install:check', () => installCheck(db.getSetting('installedVersion', null), false));
   handle('install:last', () => db.getSetting('installCheck', null));
   handle('app:log', (msg) => {
@@ -671,7 +719,7 @@ async function selfTest(outFile) {
 }
 
 /**
- * Builds the report, copies it to the clipboard and saves it as "Photobot diagnostics.txt"
+ * Builds the report, copies it to the clipboard and saves it as "BoniGallery diagnostics.txt"
  * on the Desktop, so it can be sent even if copying fails.
  */
 async function saveDiagnostics(ui) {
@@ -686,7 +734,7 @@ async function saveDiagnostics(ui) {
   }
   let file = null;
   try {
-    file = path.join(app.getPath('desktop'), 'Photobot diagnostics.txt');
+    file = path.join(app.getPath('desktop'), 'BoniGallery diagnostics.txt');
     await fs.promises.writeFile(file, text.replace(/\n/g, '\r\n'), 'utf8');
   } catch (e) {
     console.error('saving diagnostics failed', e);
@@ -730,7 +778,7 @@ async function diagnostics() {
   }
   const s = settings();
   return redact([
-    `Photobot ${app.getVersion()} (${app.isPackaged ? 'installed' : 'development'})`,
+    `BoniGallery ${app.getVersion()} (${app.isPackaged ? 'installed' : 'development'})`,
     `Electron ${process.versions.electron}, Chromium ${process.versions.chrome}, Node ${process.versions.node}`,
     `Windows ${process.getSystemVersion?.() || process.platform} ${process.arch}`,
     `GPU features: ${JSON.stringify(app.getGPUFeatureStatus())}`,
@@ -747,10 +795,14 @@ async function diagnostics() {
   ].join('\n'));
 }
 
-/** Folders added automatically on first start. PHOTOBOT_DEFAULT_FOLDERS (separated by ';') overrides it. */
+function defaultCompressDir() {
+  const old = path.join(app.getPath('pictures'), 'Photobot compressed'); // from before the new name
+  return fs.existsSync(old) ? old : path.join(app.getPath('pictures'), 'BoniGallery compressed');
+}
+
+/** Folders added on first start: none (the welcome page asks), unless PHOTOBOT_DEFAULT_FOLDERS (separated by ';') names some. */
 function defaultFolders() {
-  if (process.env.PHOTOBOT_DEFAULT_FOLDERS !== undefined) return process.env.PHOTOBOT_DEFAULT_FOLDERS.split(';').filter(Boolean);
-  return process.platform === 'win32' ? ['D:\\Pictures'] : [];
+  return (process.env.PHOTOBOT_DEFAULT_FOLDERS || '').split(';').filter(Boolean);
 }
 
 function isInside(child, parent) {

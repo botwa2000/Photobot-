@@ -1,6 +1,6 @@
 'use strict';
 // Writes resources/install-manifest.json: the SHA-256 of every file in the packaged
-// app folder. Photobot compares its installation against it (src/main/installcheck.js)
+// app folder. BoniGallery compares its installation against it (src/main/installcheck.js)
 // to prove an install or update is complete, unmodified and free of leftovers.
 //
 // Runs as electron-builder's `artifactBuildStarted` hook, i.e. after the app folder is
@@ -35,16 +35,23 @@ async function writeManifest(appDir, version) {
     if (rel === `resources/${NAME}`) continue;
     files[rel] = { sha256: await hashFile(path.join(appDir, rel)), size: fs.statSync(path.join(appDir, rel)).size };
   }
+  // Another artifact may be packing this folder right now: leave an up-to-date list alone.
+  try {
+    const have = JSON.parse(fs.readFileSync(out, 'utf8'));
+    if (JSON.stringify(have.files) === JSON.stringify(files)) return have;
+  } catch {
+    /* none yet */
+  }
   const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
-  const manifest = { app: 'Photobot', version: version || pkg.version, created: new Date().toISOString(), files };
+  const manifest = { app: 'BoniGallery', version: version || pkg.version, created: new Date().toISOString(), files };
   fs.writeFileSync(out, JSON.stringify(manifest, null, 1));
   console.log(`  • install manifest: ${Object.keys(files).length} files → ${path.relative(process.cwd(), out)}`);
   return manifest;
 }
 
-// electron-builder hook: called once per artifact (installer, portable).
+// electron-builder hook: called once per artifact (installer, portable, Store package).
 module.exports = async function artifactBuildStarted(event) {
-  if (!event || !event.file || !/\.exe$/i.test(event.file)) return;
+  if (!event || !event.file || !/\.(exe|appx)$/i.test(event.file)) return;
   const appDir = path.join(path.dirname(event.file), 'win-unpacked');
   if (fs.existsSync(path.join(appDir, 'resources'))) await writeManifest(appDir);
 };

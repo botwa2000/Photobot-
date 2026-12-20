@@ -1,7 +1,7 @@
 // Web Worker of the hidden analyzer window: finds faces in a decoded thumbnail (YuNet) and
 // turns each into a "face print" of 128 numbers for recognising the same person (SFace).
 // Several of these run side by side on processor cores. Not on the graphics card: together with
-// the object model it could hang there, and Photobot's window with it.
+// the object model it could hang there, and BoniGallery's window with it.
 import * as ort from '../vendor/faces/ort.wasm.min.mjs';
 
 const SIDE = 640; // input of the face detector

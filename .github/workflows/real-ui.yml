@@ -35,7 +35,7 @@ jobs:
         timeout-minutes: 55
         env:
           PB_SHOTS: ${{ runner.temp }}/real-click
-        run: node test/real-click.js --exe dist/win-unpacked/Photobot.exe
+        run: node test/real-click.js --exe dist/win-unpacked/BoniGallery.exe
 
       - name: Upload screenshots and log
         if: always()

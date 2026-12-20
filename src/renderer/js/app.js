@@ -265,9 +265,10 @@ function showEmpty(isEmpty) {
   if (!isEmpty) return;
   const scanning = state.folders.some((f) => f.status === 'scanning' || f.status === 'new' || f.progress);
   if (!state.folders.length) {
-    el.innerHTML = `<span class="big">${icon('photos', 34)}</span><h2>Welcome to Photobot</h2>
-      <p>Add the folders where you keep your photos and videos. Photobot finds everything inside them, including all subfolders, and sorts it by date. Your files stay exactly where they are.</p>
-      <button class="btn-primary" style="height:44px" data-add-folder>${icon('plus')}Add a folder</button>
+    el.innerHTML = `<span class="big">${icon('photos', 34)}</span><h2>Welcome to BoniGallery</h2>
+      <p>Add the folders where you keep your photos and videos. BoniGallery finds everything inside them, including all subfolders, and sorts it by date. Your files stay exactly where they are.</p>
+      <div class="empty-actions"><button class="btn-primary" style="height:44px" data-add-folder="pictures">${icon('photos')}Add my Pictures folder</button>
+      <button class="btn-outline" style="height:44px" data-add-folder>${icon('plus')}Choose a folder</button></div>
       <p class="small">Tip: you can also drag folders from File Explorer onto this window.</p>`;
   } else if (scanning) {
     el.innerHTML = `<span class="big">${icon('refresh', 34)}</span><h2>Looking for photos…</h2><p>Your folders are being scanned. Photos appear here as soon as they are found.</p>`;
@@ -312,7 +313,8 @@ $('#years').addEventListener('click', async (e) => {
 });
 
 $('#empty').addEventListener('click', (e) => {
-  if (e.target.closest('[data-add-folder]')) addFolders();
+  const add = e.target.closest('[data-add-folder]');
+  if (add) addFolders(add.dataset.addFolder || undefined);
   if (e.target.closest('[data-clear-filters]')) {
     state.filter = emptyFilter();
     filterChanged();
@@ -719,7 +721,7 @@ function refreshPeopleSoon() {
 
 api.on('ai:progress', onAiProgress);
 api.on('install:checked', (r) => {
-  const what = r.previousVersion ? `Updated ${r.previousVersion} → ${r.version}` : `Photobot ${r.version} installed`;
+  const what = r.previousVersion ? `Updated ${r.previousVersion} → ${r.version}` : `BoniGallery ${r.version} installed`;
   toast(r.ok ? `${what} — installation check passed ✓` : `${what} — the installation check found problems. See Settings → Installation.`);
 });
 api.aiStatus().then(onAiProgress);

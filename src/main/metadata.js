@@ -1,5 +1,5 @@
 'use strict';
-// Reads the facts Photobot needs from a photo or video file:
+// Reads the facts BoniGallery needs from a photo or video file:
 // when it was taken, where (GPS), camera, size, keywords and people tags.
 const fs = require('fs');
 const path = require('path');

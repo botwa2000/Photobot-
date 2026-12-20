@@ -128,6 +128,7 @@ class Thumbs {
     this.dir = dir;
     this.db = db;
     fs.mkdirSync(dir, { recursive: true });
+    this.previous = null; // an earlier version's thumbnails, see adoptFrom()
     this.inflight = new Map();
     this.active = 0;
     this.waiting = [];
@@ -141,6 +142,43 @@ class Thumbs {
     return path.join(this.dir, String(id % 256).padStart(3, '0'), `${id}-${mtime}-${size}.jpg`);
   }
 
+  /**
+   * Uses the thumbnails an earlier version made: hard links, so they take no extra space and
+   * either folder can be deleted without the other. Needed ones first, the rest little by little.
+   */
+  adoptFrom(dir, finished) {
+    this.previous = dir;
+    if (!dir) return;
+    (async () => {
+      const valid = this.db.allIds();
+      for (const sub of await fs.promises.readdir(dir).catch(() => [])) {
+        if (!/^\d{3}$/.test(sub)) continue;
+        for (const f of await fs.promises.readdir(path.join(dir, sub)).catch(() => [])) {
+          if (this.previous !== dir || this.stopped) return; // cache cleared, or closing: continues next time
+          if (/^\d+-[\d.]+-\d+\.jpg$/.test(f) && valid.has(parseInt(f, 10))) await this.adopt(path.join(this.dir, sub, f));
+        }
+      }
+      this.previous = null;
+      finished();
+    })().catch((e) => console.error('taking over thumbnails', e));
+  }
+
+  async adopt(out) {
+    if (!this.previous) return false;
+    const from = path.join(this.previous, path.relative(this.dir, out));
+    try {
+      await fs.promises.mkdir(path.dirname(out), { recursive: true });
+      await fs.promises.link(from, out).catch((e) => {
+        if (e.code === 'EEXIST') return null;
+        if (e.code === 'ENOENT') throw e;
+        return fs.promises.copyFile(from, out); // another drive, or a file system without links
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   /** @returns {Promise<string|null>} path of a JPEG thumbnail, or null if none can be made. */
   async get(id, size, background = false) {
     const it = this.db.itemPath(id);
@@ -151,7 +189,7 @@ class Thumbs {
       await fs.promises.access(out);
       return out;
     } catch {
-      /* not cached yet */
+      if (await this.adopt(out)) return out;
     }
     if (this.inflight.has(out)) {
       const made = await this.inflight.get(out);
@@ -261,6 +299,8 @@ class Thumbs {
   }
 
   async clear() {
+    this.previous = null;
+    this.db.setSetting('previousThumbs', null);
     await fs.promises.rm(this.dir, { recursive: true, force: true });
     await fs.promises.mkdir(this.dir, { recursive: true });
     this.failed.clear();
@@ -280,6 +320,7 @@ class Thumbs {
   }
 
   stop() {
+    this.stopped = true;
     for (const d of [this.decoder, ...this.backgroundDecoders]) d.stop();
   }
 }

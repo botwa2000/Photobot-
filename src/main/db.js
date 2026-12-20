@@ -1,6 +1,6 @@
 'use strict';
 // The photo index: a single SQLite file in the user's app-data folder.
-// Photobot never writes to the photo files themselves; tags, people,
+// BoniGallery never writes to the photo files themselves; tags, people,
 // favorites and rotation live only here.
 const { DatabaseSync } = require('node:sqlite');
 

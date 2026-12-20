@@ -1,5 +1,5 @@
 // Runs in a hidden, sandboxed window: photos are decoded here, inside Chromium's
-// sandbox, instead of in Photobot's privileged main process. A malformed image can at
+// sandbox, instead of in BoniGallery's privileged main process. A malformed image can at
 // worst crash this window, which the main process then restarts.
 (() => {
   const MAX_PIXELS = 120e6;

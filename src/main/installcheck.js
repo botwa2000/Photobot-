@@ -1,5 +1,5 @@
 'use strict';
-// Installation check: after every install or update (and on demand) Photobot verifies
+// Installation check: after every install or update (and on demand) BoniGallery verifies
 //  - program files: each file in the install folder against the SHA-256 manifest written
 //    at build time (scripts/manifest.js) → missing, modified and leftover files;
 //  - your data: the index database's integrity, its links, and that the thumbnail

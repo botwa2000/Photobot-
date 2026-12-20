@@ -11,7 +11,7 @@
 // user scrolls through the videos before opening Settings, so thumbnail work is
 // still queued while they click.
 //
-// Usage: node test/real-click.js --exe dist/win-unpacked/Photobot.exe
+// Usage: node test/real-click.js --exe dist/win-unpacked/BoniGallery.exe
 //   env PB_PHOTOS (default 130000), PB_VIDEOS (default 3000), PB_SHOTS (folder for screenshots)
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
@@ -143,7 +143,7 @@ async function until(check, ms, every = 100) {
       stdio: 'ignore',
     });
     pid = app.pid;
-    log('started Photobot, pid', pid);
+    log('started BoniGallery, pid', pid);
     const scanMs = await until(() => itemCount() >= expected, 25 * 60000, 2000);
     if (scanMs === null) throw new Error(`scan did not finish: ${itemCount()} of ${expected}`);
     log(`library indexed: ${expected} items in ${(scanMs / 1000).toFixed(0)} s`);

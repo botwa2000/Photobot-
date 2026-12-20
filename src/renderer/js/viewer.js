@@ -124,7 +124,7 @@ export class Viewer {
   mediaHtml(it) {
     if (it.kind === 'video') {
       if (it.native) return `<video class="v-media" id="v-media" src="${fileUrl(it.id)}" controls autoplay></video>`;
-      return this.fallbackHtml(it, "This video format can't be played inside Photobot.");
+      return this.fallbackHtml(it, "This video format can't be played inside BoniGallery.");
     }
     const src = it.native ? fileUrl(it.id) : thumbUrl(it.id, 2560);
     return `<img class="v-media" id="v-media" src="${src}" alt="${esc(it.name)}" draggable="false">`;
@@ -154,7 +154,7 @@ export class Viewer {
     const coords = it.lat != null ? `${it.lat.toFixed(5)}, ${it.lon.toFixed(5)}` : '';
     const dims = [it.width && `${it.width} × ${it.height}`, it.duration && formatDuration(it.duration), formatBytes(it.size), it.ext.toUpperCase()].filter(Boolean).join(' · ');
     const chip = (kind, x) => `<span class="v-chip${x.source === 'auto' || x.source === 'face' ? ' auto' : ''}" ${x.source === 'auto' ? 'title="Suggested automatically"' : x.source === 'face' ? 'title="Recognised by face"' : ''}>${x.source === 'auto' || x.source === 'face' ? icon('sparkle', 12) : ''}<button class="btn-ghost" style="height:auto;padding:0;font-weight:500" data-filter="${kind}" data-v="${esc(x.name)}">${esc(x.name)}</button>
-      <button class="x" data-remove="${kind}" data-v="${esc(x.name)}" aria-label="Remove ${esc(x.name)}" title="${x.source === 'file' ? 'Saved in the file — removing hides it in Photobot only' : 'Remove'}">×</button></span>`;
+      <button class="x" data-remove="${kind}" data-v="${esc(x.name)}" aria-label="Remove ${esc(x.name)}" title="${x.source === 'file' ? 'Saved in the file — removing hides it in BoniGallery only' : 'Remove'}">×</button></span>`;
     return `
       <section class="v-sec"><h3>Taken</h3><span class="big">${esc(formatFull(it.taken))}</span><span class="dim">${esc(srcNote.trim())}</span>
         ${camBits.length ? `<span class="dim">${esc(camBits.join(' · '))}</span>` : ''}${it.lens ? `<span class="dim">${esc(it.lens)}</span>` : ''}</section>
@@ -285,7 +285,7 @@ export class Viewer {
           it.native = false;
           media.src = thumbUrl(it.id, 2560);
         } else {
-          media.outerHTML = this.fallbackHtml(it, "Photobot can't display this file. On Windows, installing the free HEIF or Raw Image Extension from the Microsoft Store adds support.");
+          media.outerHTML = this.fallbackHtml(it, "BoniGallery can't display this file. On Windows, installing the free HEIF or Raw Image Extension from the Microsoft Store adds support.");
         }
       });
       this.ro?.disconnect();
@@ -294,7 +294,7 @@ export class Viewer {
     } else {
       media.addEventListener('loadedmetadata', fitNow, { once: true });
       media.addEventListener('error', () => {
-        media.outerHTML = this.fallbackHtml(it, "This video can't be played inside Photobot.");
+        media.outerHTML = this.fallbackHtml(it, "This video can't be played inside BoniGallery.");
       });
       fitNow();
     }

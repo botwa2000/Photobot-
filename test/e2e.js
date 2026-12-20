@@ -1,5 +1,5 @@
 // End-to-end check: starts the real app on a copy of the sample library and drives the UI.
-// Usage: node test/e2e.js [--shots] [--exe path/to/Photobot.exe]
+// Usage: node test/e2e.js [--shots] [--exe path/to/BoniGallery.exe]
 // Linux needs a display (xvfb-run -a node test/e2e.js).
 const { _electron: electron } = require('playwright');
 const assert = require('assert/strict');
@@ -233,15 +233,34 @@ async function check(name, fn) {
       assert.deepEqual(errors, []);
     });
 
-    await check('first start adds the default folder (D:\\Pictures on Windows) automatically', async () => {
+    await check('folders named in PHOTOBOT_DEFAULT_FOLDERS are added on first start', async () => {
       const app2 = await launch(path.join(TMP, 'data2'), LIB);
       try {
         const p2 = await app2.firstWindow();
         await p2.waitForFunction(() => window.photobot.stats().then((s) => s.total === 9), null, { timeout: 30000, polling: 300 });
         const folders = await p2.evaluate(() => window.photobot.folders());
         assert.equal(folders.length, 1);
+        await p2.waitForFunction(() => document.querySelectorAll('.tile img.loaded').length >= 3);
       } finally {
         await app2.close().catch(() => {});
+      }
+    });
+
+    await check('takes over the library of the earlier version (index and thumbnails)', async () => {
+      const old = path.join(TMP, 'data2');
+      const count = () => fs.readdirSync(path.join(TMP, 'data3', 'thumbs'), { recursive: true }).filter((f) => f.endsWith('.jpg')).length;
+      const had = fs.readdirSync(path.join(old, 'thumbs'), { recursive: true }).filter((f) => f.endsWith('.jpg')).length;
+      assert.ok(had > 0, 'no thumbnails to take over');
+      process.env.PHOTOBOT_PREVIOUS_DIR = old;
+      const app3 = await launch(path.join(TMP, 'data3'), '');
+      try {
+        const p3 = await app3.firstWindow();
+        await p3.waitForFunction(() => window.photobot.stats().then((s) => s.total === 9), null, { timeout: 30000, polling: 300 });
+        for (let i = 0; i < 50 && count() < had; i++) await new Promise((r) => setTimeout(r, 200));
+        assert.ok(count() >= had, `${count()} of ${had} thumbnails`);
+      } finally {
+        delete process.env.PHOTOBOT_PREVIOUS_DIR;
+        await app3.close().catch(() => {});
       }
     });
     console.log(`\nAll ${step} checks passed.`);

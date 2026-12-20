@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' pb:; media-src pb:; font-src 'self'; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Photobot</title>
+<title>BoniGallery</title>
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 <div class="app" id="app">
   <nav class="sidebar" aria-label="Main">
-    <div class="brand"><span class="brand-mark" id="brand-mark"></span><span>Photobot</span></div>
+    <div class="brand"><span class="brand-mark" id="brand-mark"></span><span>BoniGallery</span></div>
 
     <div class="nav-group">
       <span class="nav-title">Library</span>
@@ -92,7 +92,7 @@
     <div class="selbar" id="selbar" hidden>
       <strong id="sel-count"></strong>
       <button class="btn-ghost" id="sel-fav"><span data-icon="heart"></span>Favorite</button>
-      <button class="btn-ghost" id="sel-rotate" title="Rotate 90° clockwise (stored in Photobot; files are not changed)"><span data-icon="rotate"></span>Rotate</button>
+      <button class="btn-ghost" id="sel-rotate" title="Rotate 90° clockwise (stored in BoniGallery; files are not changed)"><span data-icon="rotate"></span>Rotate</button>
       <button class="btn-ghost" id="sel-tag"><span data-icon="tag"></span>Add tag</button>
       <button class="btn-ghost" id="sel-person"><span data-icon="person"></span>Add person</button>
       <button class="btn-ghost" id="sel-compress" title="Make smaller copies, or replace originals"><span data-icon="compress"></span>Compress</button>
@@ -129,7 +129,7 @@
   <div class="dialog-actions"><button type="button" class="btn-outline" id="diag-copy">Copy again</button><button type="button" class="btn-primary" id="diag-close">Close</button></div>
 </dialog>
 
-<div class="drop-hint" id="drop-hint" hidden><div>Drop folders to add them to Photobot</div></div>
+<div class="drop-hint" id="drop-hint" hidden><div>Drop folders to add them to BoniGallery</div></div>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script type="module" src="js/app.js"></script>

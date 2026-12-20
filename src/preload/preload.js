@@ -31,6 +31,7 @@ contextBridge.exposeInMainWorld('photobot', {
   suggest: invoke('search:suggest'),
   folders: invoke('folders:list'),
   addFolders: invoke('folders:add'),
+  openText: invoke('app:openText'),
   removeFolder: invoke('folders:remove'),
   rescan: invoke('folders:rescan'),
   getSettings: invoke('settings:get'),
