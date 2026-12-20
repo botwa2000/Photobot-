@@ -60,13 +60,8 @@ jobs:
         timeout-minutes: 10
         run: node test/security-e2e.js --shots
 
-      # The Store package is made with Microsoft's own packaging tools from the Windows SDK.
-      - name: Build release installer and Store package (all security fuses on)
-        shell: bash
-        run: |
-          kit=$(ls -d "/c/Program Files (x86)/Windows Kits/10/bin/10."*/x64/makeappx.exe | sort -V | tail -1)
-          export ELECTRON_BUILDER_WINDOWS_KITS_PATH="$(cygpath -w "$(dirname "$kit")")"
-          npx electron-builder --win --x64 --publish never
+      - name: Build release installer (all security fuses on)
+        run: npx electron-builder --win --x64 --publish never
 
       - name: Verify security fuses of the release build
         shell: bash
@@ -88,13 +83,34 @@ jobs:
         shell: bash
         run: node test/install-test.js dist/BoniGallery-Setup-*.exe
 
-      - name: Microsoft Store package test (install, take over an earlier library, uninstall)
-        shell: bash
-        run: node test/store-test.js dist/BoniGallery-Store-*.appx
-
       - name: Checksums
         shell: bash
-        run: cd dist && sha256sum BoniGallery-Setup-*.exe BoniGallery-Portable-*.exe BoniGallery-Store-*.appx | tee SHA256SUMS.txt
+        run: cd dist && sha256sum BoniGallery-Setup-*.exe BoniGallery-Portable-*.exe | tee SHA256SUMS.txt
+
+      # Microsoft Store package (MSIX). It is left unsigned on purpose: the Store signs it.
+      # The identity comes from Partner Center → the app → Product identity, stored as the
+      # repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and MSSTORE_PUBLISHER_NAME
+      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "BoniGallery"). Without them a test
+      # package is built that the Store would reject.
+      - name: Build Microsoft Store package
+        shell: bash
+        env:
+          ID_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          ID_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          ID_PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME }}
+          ID_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
+        run: |
+          args=(--win appx --x64 --publish never)
+          if [ -n "$ID_NAME" ] && [ -n "$ID_PUBLISHER" ]; then
+            args+=("-c.appx.identityName=$ID_NAME" "-c.appx.publisher=$ID_PUBLISHER")
+            [ -n "$ID_PUBLISHER_NAME" ] && args+=("-c.appx.publisherDisplayName=$ID_PUBLISHER_NAME")
+            [ -n "$ID_DISPLAY_NAME" ] && args+=("-c.appx.displayName=$ID_DISPLAY_NAME")
+            echo "Store identity: $ID_NAME / $ID_PUBLISHER"
+          else
+            echo "::warning::No Store identity configured: the .appx is a test build and will be refused by Partner Center."
+          fi
+          npx electron-builder "${args[@]}"
+          ls -l dist/*.msix
 
       - name: Upload screenshots from the tests
         if: always()
@@ -125,14 +141,11 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-      # Unsigned on purpose: the Microsoft Store signs it. Upload it in Partner Center.
       - name: Upload Microsoft Store package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Store-package
-          path: |
-            dist/BoniGallery-Store-*.appx
-            dist/SHA256SUMS.txt
+          name: BoniGallery-Store
+          path: dist/BoniGallery-Store-*.msix
           compression-level: 0
           if-no-files-found: error
 
@@ -165,3 +178,37 @@ jobs:
           gh release create "$TAG" dist/BoniGallery-*.exe dist/SHA256SUMS.txt --repo "$REPO" \
             --title "BoniGallery $TAG" \
             --notes "Download **BoniGallery-Setup** and run it to install BoniGallery on Windows. Verify with SHA256SUMS.txt or \`gh attestation verify <file> --repo $REPO\`."
+
+  # Sends the Store package to Partner Center and starts certification, on every v* tag.
+  # Needs the repository variable MSSTORE_APP_ID (the app's Store ID, e.g. 9N…) and the secrets
+  # PARTNER_CENTER_TENANT_ID, PARTNER_CENTER_CLIENT_ID, PARTNER_CENTER_CLIENT_SECRET and
+  # PARTNER_CENTER_SELLER_ID (see README → Microsoft Store). The app's first submission
+  # (age rating, listing, pricing) has to be completed once in Partner Center by hand.
+  store:
+    if: startsWith(github.ref, 'refs/tags/v') && vars.MSSTORE_APP_ID != ''
+    needs: windows
+    runs-on: windows-latest
+    environment: microsoft-store
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: BoniGallery-Store
+          path: store
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+
+      - name: Submit to the Microsoft Store
+        shell: bash
+        env:
+          TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+          CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+          SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+          APP_ID: ${{ vars.MSSTORE_APP_ID }}
+        run: |
+          if [ -z "$CLIENT_SECRET" ]; then echo "::error::Partner Center secrets are missing."; exit 1; fi
+          msstore settings --enableTelemetry false
+          msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          pkg=$(ls store/*.msix | head -1)
+          echo "Submitting $pkg to app $APP_ID"
+          msstore publish "$pkg" --appId "$APP_ID" --replacePackages

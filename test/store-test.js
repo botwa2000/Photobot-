@@ -3,7 +3,7 @@
 // makes thumbnails itself, and leaves the earlier library alone when it is uninstalled.
 // The package is unsigned (the Store signs it), so a copy is signed with a throw-away
 // certificate, which this machine is told to trust. That is why it refuses to run elsewhere.
-// Usage: node test/store-test.js dist/BoniGallery-Store-X.Y.Z.appx
+// Usage: node test/store-test.js dist/BoniGallery-Store-X.Y.Z.msix
 const { spawn, spawnSync } = require('child_process');
 const assert = require('assert/strict');
 const fs = require('fs');
@@ -68,7 +68,7 @@ async function until(what, fn, ms = 90000) {
     for (const f of had.filter((_, i) => i % 2)) fs.unlinkSync(path.join(OLD, 'thumbs', f));
     const kept = thumbs(OLD).length;
 
-    const signed = path.join(TMP, 'signed.appx');
+    const signed = path.join(TMP, 'signed.msix');
     fs.copyFileSync(pkg, signed);
     const kits = 'C:\\Program Files (x86)\\Windows Kits\\10\\bin';
     const signtool = fs.readdirSync(kits).sort().reverse().map((v) => path.join(kits, v, 'x64', 'signtool.exe')).find((f) => fs.existsSync(f));

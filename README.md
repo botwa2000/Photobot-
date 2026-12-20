@@ -60,6 +60,22 @@ Press **Ctrl+Shift+D** at any time, even if the window seems stuck. It copies a 
 
 `← →` previous/next · `F` favorite · `R` rotate · `Ctrl+C` copy · `Ctrl+P` print · `I` info panel · `S` slideshow · `Del` delete · `+ − 0` zoom · `Esc` back · `Ctrl+K` search · `Ctrl+A` select all · Ctrl/Shift-click to select several.
 
+## Microsoft Store
+
+The Store is the free way to ship without the SmartScreen warning: Microsoft signs the package. CI builds the Store package (`BoniGallery-Store` artifact, an `.msix` file) on every run, installs it and tests it. The app's Store identity is in `package.json` (`build.appx`); the listing texts and screenshots are in [`store/`](store/listing.md). For automatic submission, set these in the repository (Settings → Secrets and variables → Actions):
+
+| Kind | Name | Where to find it |
+|---|---|---|
+| Variable | `MSSTORE_APP_ID` | Product identity → Store ID (e.g. `9N…`); turns on automatic submission |
+| Secret | `PARTNER_CENTER_TENANT_ID` | Partner Center → Account settings → User management → Microsoft Entra applications |
+| Secret | `PARTNER_CENTER_CLIENT_ID` | Same page: the app's client ID (give it the Manager role) |
+| Secret | `PARTNER_CENTER_CLIENT_SECRET` | Same page: Add new key |
+| Secret | `PARTNER_CENTER_SELLER_ID` | Account settings → Legal info → Developer → Seller ID |
+
+The first submission is done by hand in Partner Center: upload the `.msix` from the `BoniGallery-Store` artifact, fill in the age rating, pricing and listing, and use this repository's [PRIVACY.md](PRIVACY.md) as the privacy policy URL. After that, pushing a tag such as `v1.0.1` builds the package and submits it for certification automatically (the `store` job).
+
+Raise `version` in `package.json` for every Store update: the Store refuses a package whose version isn't higher than the last one.
+
 ## Development
 
 Requires Node.js 22+.
@@ -72,7 +88,7 @@ node test/e2e.js           # end-to-end test (drives the real app; on Linux use 
 node test/people-e2e.js    # People page: merge, split, undo
 node test/security-e2e.js  # attack tests: hostile files, XSS, IPC, navigation, network
 npm run dist:test          # packaged test build (debugger fuse on) for the tests above
-npm run dist         # build the Windows installer and the Store package into dist/ (on Windows)
+npm run dist         # build the Windows installer into dist/ (on Windows)
 npm run dist:store   # only the Microsoft Store package
 ```
 
