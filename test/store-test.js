@@ -25,8 +25,10 @@ const LIB = path.join(TMP, 'library');
 fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Windows PowerShell finds its own modules only when it doesn't inherit another PowerShell's path.
+const psEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== 'psmodulepath'));
 function ps(script) {
-  const r = spawnSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; ${script}`], { encoding: 'utf8', env: { ...process.env, PSModulePath: '' } });
+  const r = spawnSync('powershell', ['-NoProfile', '-Command', `$ErrorActionPreference='Stop'; Import-Module Microsoft.PowerShell.Security; ${script}`], { encoding: 'utf8', env: psEnv });
   if (r.status !== 0) throw new Error(`${script}\n${r.stdout}${r.stderr}`);
   return r.stdout.trim();
 }
