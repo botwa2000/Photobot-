@@ -48,7 +48,7 @@ To check a download before you run it, compare its hash with `SHA256SUMS.txt` fr
 
 ### Privacy
 
-Photobot never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything.
+Photobot never uploads anything. It never changes, moves or renames your files, except when you choose **Compress → Replace the originals**, and then the originals go to the Recycle Bin. Its index (a SQLite database) and thumbnail cache live in `%APPDATA%\Photobot`. Thumbnails of deleted or removed photos are erased automatically, and **Settings → Clear thumbnail cache** empties the cache. Uninstalling keeps the data folder. Delete it to remove everything. See also [PRIVACY.md](PRIVACY.md).
 
 ### Troubleshooting
 
@@ -57,6 +57,19 @@ Press **Ctrl+Shift+D** at any time, even if the window seems stuck. It copies a 
 ### Keyboard
 
 `← →` previous/next · `F` favorite · `R` rotate · `Ctrl+C` copy · `Ctrl+P` print · `I` info panel · `S` slideshow · `Del` delete · `+ − 0` zoom · `Esc` back · `Ctrl+K` search · `Ctrl+A` select all · Ctrl/Shift-click to select several.
+
+## Microsoft Store
+
+The Store is the free way to ship without the SmartScreen warning: Microsoft signs the package. CI builds the Store package (`Photobot-Store` artifact, an `.appx` file) on every run. To make it acceptable to Partner Center, reserve the app name there, open the app's **Product identity** page and set these repository variables (Settings → Secrets and variables → Actions → Variables):
+
+| Variable | Copy from Product identity |
+|---|---|
+| `MSSTORE_IDENTITY_NAME` | Package/Identity/Name |
+| `MSSTORE_PUBLISHER` | Package/Identity/Publisher (starts with `CN=`) |
+| `MSSTORE_PUBLISHER_NAME` | Package/Properties/PublisherDisplayName |
+| `MSSTORE_DISPLAY_NAME` | The reserved app name (only if it isn't `Photobot`) |
+
+Then re-run CI and upload the `.appx` in the submission's Packages step. The privacy policy URL for the listing is this repository's [PRIVACY.md](PRIVACY.md).
 
 ## Development
 

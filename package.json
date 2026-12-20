@@ -2,7 +2,7 @@
   "name": "photobot",
   "productName": "Photobot",
   "version": "0.5.0",
-  "description": "Photobot \u2014 a private photo & video gallery for Windows",
+  "description": "Photobot — a private photo & video gallery for Windows",
   "author": "Photobot",
   "private": true,
   "main": "src/main/main.js",
@@ -78,6 +78,18 @@
       "createStartMenuShortcut": true,
       "shortcutName": "Photobot",
       "deleteAppDataOnUninstall": false
+    },
+    "appx": {
+      "applicationId": "Photobot",
+      "displayName": "Photobot",
+      "publisherDisplayName": "Photobot",
+      "identityName": "Photobot",
+      "backgroundColor": "transparent",
+      "languages": [
+        "en-US"
+      ],
+      "showNameOnTiles": false,
+      "artifactName": "Photobot-Store-${version}.${ext}"
     },
     "linux": {
       "target": [

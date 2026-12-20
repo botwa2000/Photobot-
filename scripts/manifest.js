@@ -42,9 +42,9 @@ async function writeManifest(appDir, version) {
   return manifest;
 }
 
-// electron-builder hook: called once per artifact (installer, portable).
+// electron-builder hook: called once per artifact (installer, portable, Store package).
 module.exports = async function artifactBuildStarted(event) {
-  if (!event || !event.file || !/\.exe$/i.test(event.file)) return;
+  if (!event || !event.file || !/\.(exe|appx)$/i.test(event.file)) return;
   const appDir = path.join(path.dirname(event.file), 'win-unpacked');
   if (fs.existsSync(path.join(appDir, 'resources'))) await writeManifest(appDir);
 };

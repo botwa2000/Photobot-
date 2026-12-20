@@ -87,6 +87,31 @@ jobs:
         shell: bash
         run: cd dist && sha256sum Photobot-Setup-*.exe Photobot-Portable-*.exe | tee SHA256SUMS.txt
 
+      # Microsoft Store package (MSIX). It is left unsigned on purpose: the Store signs it.
+      # The identity comes from Partner Center → the app → Product identity, stored as the
+      # repository variables MSSTORE_IDENTITY_NAME, MSSTORE_PUBLISHER and MSSTORE_PUBLISHER_NAME
+      # (and MSSTORE_DISPLAY_NAME if the reserved name is not "Photobot"). Without them a test
+      # package is built that the Store would reject.
+      - name: Build Microsoft Store package
+        shell: bash
+        env:
+          ID_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
+          ID_PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
+          ID_PUBLISHER_NAME: ${{ vars.MSSTORE_PUBLISHER_NAME }}
+          ID_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
+        run: |
+          args=(--win appx --x64 --publish never)
+          if [ -n "$ID_NAME" ] && [ -n "$ID_PUBLISHER" ]; then
+            args+=("-c.appx.identityName=$ID_NAME" "-c.appx.publisher=$ID_PUBLISHER")
+            [ -n "$ID_PUBLISHER_NAME" ] && args+=("-c.appx.publisherDisplayName=$ID_PUBLISHER_NAME")
+            [ -n "$ID_DISPLAY_NAME" ] && args+=("-c.appx.displayName=$ID_DISPLAY_NAME")
+            echo "Store identity: $ID_NAME / $ID_PUBLISHER"
+          else
+            echo "::warning::No Store identity configured: the .appx is a test build and will be refused by Partner Center."
+          fi
+          npx electron-builder "${args[@]}"
+          ls -l dist/*.appx
+
       - name: Upload screenshots from the tests
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -113,6 +138,14 @@ jobs:
           path: |
             dist/Photobot-Portable-*.exe
             dist/SHA256SUMS.txt
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Upload Microsoft Store package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Photobot-Store
+          path: dist/Photobot-Store-*.appx
           compression-level: 0
           if-no-files-found: error
 
