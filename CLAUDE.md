@@ -9,4 +9,16 @@
   `scripts/get-store-package.ps1` creates that folder and downloads the latest successful build's `.msix` into it.
   When a new package is ready for upload, point the owner to that script (or, with access to their computer, run it there).
 - Partner Center refuses packages with MinVersion 10.0.17134.0 or lower; keep `build.appx.minVersion` at 10.0.17763.0 or higher.
-- Raise `version` in package.json for every Store update.
+- Raise `version` in package.json for every Store update; Partner Center refuses the same or a lower version.
+- Identity (`build.appx`) must match Partner Center → BoniGallery → Product identity exactly:
+  `Bonifatus.BoniGallery`, `CN=C5C4F8C4-92B6-4E8A-A479-D8B0B3F05014`, display name BoniGallery. Store ID `9NVP58Q0Z9XZ`.
+  The `.msix` file name doesn't matter; don't rename it.
+- Check a package before upload: `pwsh -NoProfile -File "...\Biz\pdfBot\packages\validate-msix.ps1" <path.msix>`
+  (unpacks to %TEMP%\msix-check-*; delete that copy afterwards). 1.0.0 (build #39, becf10a) passed.
+- Building the `.msix` locally: electron-builder's bundled makepri fails on this PC; set
+  `ELECTRON_BUILDER_WINDOWS_KITS_PATH='C:\Program Files (x86)\Windows Kits\10\bin\10.0.19041.0\x64'`.
+- The owner uploads in Partner Center in their own browser. Listing texts are in `store/listing.md`, screenshots in `store/screenshots/`.
+  Face data: Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off.
+- Automatic submission (`store` job, on `v*` tags) needs the four `PARTNER_CENTER_*` secrets and the variable `MSSTORE_APP_ID`.
+  As of 2026-12-21 sign-in fails with AADSTS7000215 (the key's Secret ID was saved instead of its Value): the owner must create
+  a new key and save its Value. `store-check.yml` (read-only) checks access. The first submission is manual.
