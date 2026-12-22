@@ -139,7 +139,7 @@ async function until(check, ms, every = 100) {
     buildLibrary();
     const expected = PHOTOS + VIDEOS;
     app = spawn(exe, [], {
-      env: { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_DEFAULT_FOLDERS: `${LIB};${VID}` },
+      env: { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_SKIP_INTRO: '1', PHOTOBOT_DEFAULT_FOLDERS: `${LIB};${VID}` },
       stdio: 'ignore',
     });
     pid = app.pid;

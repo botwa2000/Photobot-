@@ -22,3 +22,7 @@
 - Automatic submission (`store` job, on `v*` tags) needs the four `PARTNER_CENTER_*` secrets and the variable `MSSTORE_APP_ID`.
   As of 2026-12-21 sign-in fails with AADSTS7000215 (the key's Secret ID was saved instead of its Value): the owner must create
   a new key and save its Value. `store-check.yml` (read-only) checks access. The first submission is manual.
+
+## Introduction slides
+
+`src/renderer/js/intro.js` and `css/intro.css` are shared with BoniDMS and pdfBot: keep the copies the same. Only `slides.js` (texts and pictures) differs. Tests set `PHOTOBOT_SKIP_INTRO`.

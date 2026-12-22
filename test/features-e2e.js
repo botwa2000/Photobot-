@@ -47,7 +47,7 @@ async function check(name, fn) {
 
 (async () => {
   const launchArgs = process.platform === 'linux' ? ['--no-sandbox'] : [];
-  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_DEFAULT_FOLDERS: LIB, PHOTOBOT_COMPRESS_DIR: OUT };
+  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_SKIP_INTRO: '1', PHOTOBOT_DEFAULT_FOLDERS: LIB, PHOTOBOT_COMPRESS_DIR: OUT };
   const app = await electron.launch({ args: [ROOT, ...launchArgs], cwd: ROOT, env });
   const page = await app.firstWindow();
   const errors = [];

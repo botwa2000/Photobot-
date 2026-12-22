@@ -43,6 +43,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 const DEFAULT_SETTINGS = {
+  introHidden: false,
   theme: 'system',
   watch: true,
   skipSmall: true,
@@ -554,7 +555,9 @@ function registerIpc() {
   });
   handle('folders:rescan', (id) => (id ? scanner.scanFolder(v.id(id)) : scanner.scanAll()));
 
-  handle('settings:get', () => settings());
+  // Tests drive the window without the introduction in front of it.
+  const skipIntro = !!(process.env.PHOTOBOT_SKIP_INTRO || process.env.PHOTOBOT_SELFTEST);
+  handle('settings:get', () => (skipIntro ? { ...settings(), introHidden: true } : settings()));
   handle('settings:set', (patch) => {
     const p = v.settingsPatch(patch);
     const next = { ...settings(), ...p };

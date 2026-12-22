@@ -11,7 +11,7 @@ A private photo and video gallery for Windows. Add your folders and BoniGallery 
 
 There is also **BoniGallery-Portable-x.y.z.exe**, which runs without installing.
 
-On first start, add your Pictures folder or choose another one. You can add more folders under **Folders → Add folder**, or drag them from File Explorer onto the window.
+Five short pages explain BoniGallery at the start. Skip them, tick "Don't show this again", or open them again under Settings → About. Then add your Pictures folder or choose another one. You can add more folders under **Folders → Add folder**, or drag them from File Explorer onto the window.
 
 **Coming from Photobot?** BoniGallery is the new name of Photobot (since version 1.0). On its first start it takes over your library with all names, tags, favorites and thumbnails. The old folder `%APPDATA%\Photobot`, including any face data in it, stays as it was. Delete it once you are happy with BoniGallery.
 

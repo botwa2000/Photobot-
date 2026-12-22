@@ -7,6 +7,7 @@ import { showEditMenu, copyOne, printItems } from './menu.js';
 import { openCompress } from './compress-ui.js';
 import { renderPeople, resetPeople, peopleBusy } from './people.js';
 import { renderPlaces, renderTags, renderFolders, renderSettings } from './pages.js';
+import { introduce } from './slides.js';
 
 const emptyFilter = () => ({ kinds: [], fav: false, tags: [], people: [], places: [], cameras: [], from: '', to: '', text: '', year: null, folderId: null });
 
@@ -826,7 +827,9 @@ function applyTheme(theme) {
 }
 
 (async () => {
-  applyTheme((await api.getSettings()).theme);
+  const settings = await api.getSettings();
+  applyTheme(settings.theme);
+  introduce(settings, api.setSettings).catch((e) => api.log(`introduction: ${e.message}`));
   await refreshNav();
   go('library', 'all');
 })();

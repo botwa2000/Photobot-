@@ -35,11 +35,11 @@ async function check(name, fn) {
 
 (async () => {
   const launchArgs = process.platform === 'linux' ? ['--no-sandbox'] : [];
-  const launch = (dataDir, defaults) => {
-    const env = { ...process.env, PHOTOBOT_DATA_DIR: dataDir, PHOTOBOT_DEFAULT_FOLDERS: defaults };
+  const launch = (dataDir, defaults, intro = false) => {
+    const env = { ...process.env, PHOTOBOT_DATA_DIR: dataDir, PHOTOBOT_DEFAULT_FOLDERS: defaults, PHOTOBOT_SKIP_INTRO: intro ? '' : '1' };
     return electron.launch(EXE ? { executablePath: EXE, args: launchArgs, env } : { args: [ROOT, ...launchArgs], cwd: ROOT, env });
   };
-  const app = await launch(DATA, '');
+  const app = await launch(DATA, '', true);
   const page = await app.firstWindow();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -49,6 +49,30 @@ async function check(name, fn) {
   const stats = () => page.evaluate(() => window.photobot.stats());
 
   try {
+    await check('five slides introduce the app and can be switched off', async () => {
+      await page.waitForSelector('.intro');
+      assert.equal(await page.locator('.intro-slide').count(), 5);
+      for (let i = 1; i <= 5; i++) {
+        await page.waitForTimeout(450);
+        assert.equal(await page.locator('.intro-slide[aria-hidden="false"] h1').count(), 1);
+        await shot(`00-intro-${i}`);
+        if (i < 5) await page.click('[data-intro=next]');
+      }
+      await page.check('.intro-hide');
+      await page.click('[data-intro=next]');
+      await page.waitForSelector('.intro', { state: 'detached' });
+      assert.equal((await page.evaluate(() => window.photobot.getSettings())).introHidden, true);
+      await page.reload();
+      await page.waitForSelector('#empty:not([hidden]) [data-add-folder]');
+      assert.equal(await page.locator('.intro').count(), 0);
+      await page.click('.nav-item[data-route="settings"]');
+      await page.click('[data-intro-again]');
+      assert.equal(await page.isChecked('.intro-hide'), true);
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('.intro', { state: 'detached' });
+      await page.click('.nav-item[data-base="all"]');
+    });
+
     await check('welcome screen shows when there are no folders', async () => {
       await page.waitForSelector('#empty:not([hidden]) [data-add-folder]');
       await shot('01-welcome');

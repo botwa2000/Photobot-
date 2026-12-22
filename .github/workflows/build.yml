@@ -58,6 +58,8 @@ jobs:
 
       - name: Security tests (hostile files, XSS, IPC, navigation, network, permissions)
         timeout-minutes: 10
+        env:
+          PHOTOBOT_SKIP_INTRO: '1'
         run: node test/security-e2e.js --shots
 
       - name: Build release installer (all security fuses on)

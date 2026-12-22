@@ -52,7 +52,7 @@ async function until(fn, ms = 8000) {
 
 async function launch() {
   const args = [ROOT, ...(process.platform === 'linux' ? ['--no-sandbox'] : [])];
-  const app = await electron.launch({ args, cwd: ROOT, env: { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_DEFAULT_FOLDERS: LIB } });
+  const app = await electron.launch({ args, cwd: ROOT, env: { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_SKIP_INTRO: '1', PHOTOBOT_DEFAULT_FOLDERS: LIB } });
   const page = await app.firstWindow();
   await page.setViewportSize({ width: 1400, height: 880 }).catch(() => {});
   return { app, page };

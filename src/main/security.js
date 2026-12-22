@@ -155,6 +155,7 @@ const v = {
     if ('watch' in p) out.watch = v.bool(p.watch);
     if ('skipSmall' in p) out.skipSmall = v.bool(p.skipSmall);
     if ('smart' in p) out.smart = v.bool(p.smart);
+    if ('introHidden' in p) out.introHidden = v.bool(p.introHidden);
     if ('types' in p) {
       const keys = ['jpg', 'png', 'heic', 'webp', 'gif', 'bmp', 'tiff', 'raw', 'mp4', 'mov', 'othervideo'];
       if (!p.types || typeof p.types !== 'object') fail('bad types');

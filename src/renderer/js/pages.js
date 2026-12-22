@@ -1,6 +1,7 @@
 // Places, Tags, Folders and Settings pages.
 import { icon } from './icons.js';
 import { api, esc, num, plural, thumbUrl, ask, confirmBox, toast } from './util.js';
+import { introduce } from './slides.js';
 
 function applyTheme(theme) {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
@@ -231,7 +232,8 @@ export async function renderSettings(el) {
         <p>Version ${esc(info.version)}</p>
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
         <p class="small">Place names: GeoNames, licensed CC BY 4.0. Videos: FFmpeg, licensed GPL v3.</p>
-        <div><button class="btn-outline btn-sm" data-open-text="PRIVACY.txt">Privacy</button>
+        <div><button class="btn-outline btn-sm" data-intro-again>Show the introduction</button>
+        <button class="btn-outline btn-sm" data-open-text="PRIVACY.txt">Privacy</button>
         <button class="btn-outline btn-sm" data-open-text="THIRD-PARTY-NOTICES.txt">Licences</button>
         <button class="btn-outline btn-sm" data-diagnostics>${icon('copy', 14)}Copy diagnostics</button></div>
         <p class="small">Copies version, Windows and graphics details, the app's screen state, freezes and the recent error log (no photos, names or file contents) for troubleshooting, and saves it on your Desktop. Shortcut: Ctrl+Shift+D — it works even if the window stops responding.</p></div>
@@ -243,6 +245,7 @@ export async function renderSettings(el) {
     const hit = (sel) => { const t = e.target.closest(sel); return t && el.contains(t) ? t : null; };
     const text = hit('[data-open-text]');
     if (text) return void api.openText(text.dataset.openText);
+    if (hit('[data-intro-again]')) return void introduce(await api.getSettings(), api.setSettings, true);
     const th = hit('[data-set-theme]');
     if (th) {
       await api.setSettings({ theme: th.dataset.setTheme });
