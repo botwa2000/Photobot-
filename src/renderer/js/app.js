@@ -300,7 +300,8 @@ $('#scrub').addEventListener('click', (e) => {
   if (!b) return;
   if (state.group === 'year') {
     const card = $(`.ycard[data-year="${b.dataset.y}"]`);
-    card?.scrollIntoView({ block: 'start' });
+    // Only the photo area may move (scrollIntoView would also scroll everything around it).
+    if (card) scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8;
   } else grid.scrollToYear(b.dataset.y);
 });
 

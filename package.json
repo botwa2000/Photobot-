@@ -1,7 +1,7 @@
 {
   "name": "bonigallery",
   "productName": "BoniGallery",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "BoniGallery — a private photo & video gallery for Windows",
   "author": "Bonifatus",
   "private": true,

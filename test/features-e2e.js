@@ -30,7 +30,11 @@ for (let i = 0; i < 200; i++) {
   const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
   fs.writeFileSync(path.join(TL, `IMG_${ymd}_120000_${i}.png`), png);
 }
-const TOTAL = 9 + 200 + nFaces;
+// A second folder: the filter panel then has one more field.
+const LIB2 = path.join(TMP, 'second');
+fs.mkdirSync(LIB2);
+fs.writeFileSync(path.join(LIB2, 'IMG_20130505_120000.png'), png);
+const TOTAL = 9 + 200 + 1 + nFaces;
 
 let step = 0;
 async function check(name, fn) {
@@ -47,7 +51,7 @@ async function check(name, fn) {
 
 (async () => {
   const launchArgs = process.platform === 'linux' ? ['--no-sandbox'] : [];
-  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_SKIP_INTRO: '1', PHOTOBOT_DEFAULT_FOLDERS: LIB, PHOTOBOT_COMPRESS_DIR: OUT };
+  const env = { ...process.env, PHOTOBOT_DATA_DIR: DATA, PHOTOBOT_SKIP_INTRO: '1', PHOTOBOT_DEFAULT_FOLDERS: `${LIB};${LIB2}`, PHOTOBOT_COMPRESS_DIR: OUT };
   const app = await electron.launch({ args: [ROOT, ...launchArgs], cwd: ROOT, env });
   const page = await app.firstWindow();
   const errors = [];
@@ -75,6 +79,36 @@ async function check(name, fn) {
     await check('library loads the sample folder', async () => {
       await page.waitForFunction(async (n) => (await window.photobot.stats()).total >= n, TOTAL, { timeout: 60000, polling: 300 });
       await page.waitForFunction(() => document.querySelectorAll('.tile img.loaded').length >= 4, null, { timeout: 30000 });
+    });
+
+    await check('the top bar stays in place, also with the filters open and in narrow windows', async () => {
+      const top = () => page.evaluate(() => {
+        // Whatever could move the page itself would move the bar.
+        for (const s of ['html', 'body', '.app', '.main', '.body']) document.querySelector(s).scrollTop = 9999;
+        const b = document.querySelector('#toolbar').getBoundingClientRect();
+        const f = document.querySelector('#btn-filters').getBoundingClientRect();
+        return { top: b.top, reachable: !!document.elementFromPoint(f.x + f.width / 2, f.y + f.height / 2)?.closest('#btn-filters') };
+      });
+      const ok = { top: 0, reachable: true };
+      await page.setViewportSize({ width: 1400, height: 480 }); // the filters don't fit
+      await page.click('#btn-filters');
+      await page.waitForSelector('#f-folder', { state: 'attached' });
+      assert.deepEqual(await top(), ok);
+      await page.click('[data-group="year"]');
+      await page.waitForSelector('.ycard');
+      await page.click('#scrub button >> nth=6');
+      const year = await page.textContent('#scrub button >> nth=6');
+      const place = await page.evaluate((y) => document.querySelector(`.ycard[data-year="${y}"]`).getBoundingClientRect().top - document.querySelector('#scroller').getBoundingClientRect().top, year);
+      assert.ok(place > -1 && place < 300, `${year} is shown (${place})`);
+      assert.deepEqual(await top(), ok);
+      await page.setViewportSize({ width: 1050, height: 480 });
+      await page.waitForTimeout(300);
+      assert.deepEqual(await top(), ok);
+      await page.setViewportSize({ width: 1400, height: 880 });
+      await page.click('[data-group="month"]');
+      await page.click('#btn-filters');
+      await page.waitForSelector('.tile img.loaded');
+      assert.deepEqual(await top(), ok);
     });
 
     await check('selected photos can be rotated together from the library', async () => {
