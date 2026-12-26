@@ -2,8 +2,8 @@
 
 ## Microsoft Store packages
 
-- Store name **BoniGallery** (publisher Bonifatus, package `Bonifatus.BoniGallery`). Not public yet as of 2026-12-26: the first submission is a draft
-  in Partner Center, made by hand. Submit only after the owner's explicit yes; a pushed `v*` tag submits by itself.
+- Store name **BoniGallery** (publisher Bonifatus, package `Bonifatus.BoniGallery`). Version 1.0.1, the first submission, went to certification on 2026-12-26
+  by hand in Partner Center and goes public by itself once it passes. Submit only after the owner's explicit yes; a pushed `v*` tag submits by itself.
 - CI (`.github/workflows/build.yml`) builds the Store package on every push to main: artifact `BoniGallery-Store`, an `.msix`.
 - The owner keeps the packages to upload on their Windows PC in
   `%USERPROFILE%\OneDrive\Documents\Biz\photobot\packages\<version>\`.
