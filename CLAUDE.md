@@ -2,7 +2,8 @@
 
 ## Microsoft Store packages
 
-- The app is published in the Microsoft Store as **BoniGallery** (publisher Bonifatus, package `Bonifatus.BoniGallery`).
+- Store name **BoniGallery** (publisher Bonifatus, package `Bonifatus.BoniGallery`). Not public yet as of 2026-12-26: the first submission is a draft
+  in Partner Center, made by hand. Submit only after the owner's explicit yes; a pushed `v*` tag submits by itself.
 - CI (`.github/workflows/build.yml`) builds the Store package on every push to main: artifact `BoniGallery-Store`, an `.msix`.
 - The owner keeps the packages to upload on their Windows PC in
   `%USERPROFILE%\OneDrive\Documents\Biz\photobot\packages\<version>\`.
@@ -20,8 +21,7 @@
 - The owner uploads in Partner Center in their own browser. Listing texts are in `store/listing.md`, screenshots in `store/screenshots/`.
   Face data: Properties → "Windows can include this product's data in automatic backups to OneDrive" stays off.
 - Automatic submission (`store` job, on `v*` tags) needs the four `PARTNER_CENTER_*` secrets and the variable `MSSTORE_APP_ID`.
-  As of 2026-12-21 sign-in fails with AADSTS7000215 (the key's Secret ID was saved instead of its Value): the owner must create
-  a new key and save its Value. `store-check.yml` (read-only) checks access. The first submission is manual.
+  All are set and sign-in works since 2026-12-21 (if it fails with AADSTS7000215, the key's Secret ID was saved instead of its Value). `store-check.yml` (read-only) checks access. The first submission is manual.
 
 ## Introduction slides
 

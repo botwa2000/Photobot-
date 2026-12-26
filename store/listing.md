@@ -40,7 +40,7 @@ photo gallery, photo organizer, photo viewer, video gallery, face recognition, o
 
 ## What's new
 
-First version in the Microsoft Store.
+Leave empty for the first submission (Partner Center asks for that).
 
 ## Why the app needs runFullTrust
 
