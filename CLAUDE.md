@@ -22,7 +22,7 @@
 - Automatic submission (`store` job, on `v*` tags) needs the four `PARTNER_CENTER_*` secrets and the variable `MSSTORE_APP_ID`.
   All are set and sign-in works since 2026-12-21 (if it fails with AADSTS7000215, the key's Secret ID was saved instead of its Value). `store-check.yml` (read-only) checks access. The first submission is manual.
 - **Upload a package without Partner Center** (the browser tools take only 10 MB): `gh workflow run store-draft.yml --ref main -f step=draft -f build=<run ID of the build>`
-  replaces the open draft with that package and the texts and links of `store/listing.md`. Submits nothing. `-f step=submit` starts certification: only after the owner's explicit yes.
+  replaces the open draft with that package and the texts of `store/listing.md`; the privacy, website and support links can only be changed in Partner Center → Properties (the API ignores them). Submits nothing. `-f step=submit` starts certification: only after the owner's explicit yes.
 - Public links (privacy policy, website, support) go to bonitool.com, never to GitHub: the repository becomes private.
   The policy exists twice, `PRIVACY.md` here and `content/privacy/<language>/bonigallery.md` in the repository `bonitool`: change both. CI keeps build files for one day only.
 

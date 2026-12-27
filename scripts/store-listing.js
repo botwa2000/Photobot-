@@ -3,6 +3,8 @@
  * Second half of a Store submission (the first is `msstore publish --noCommit`, which leaves a
  * draft with the new package): puts the texts of store/listing.md into that draft, reads it back,
  * and only then hands it to certification. If anything is off, the draft stays a draft.
+ * Not the privacy, website and support links: the API accepts them, but the Store keeps the old ones.
+ * Change those in Partner Center (Properties) and submit there.
  * With --draft it stops before certification; with --submit it only checks the draft and hands it over.
  */
 const fs = require('node:fs');
@@ -24,15 +26,7 @@ function parseListing(markdown, version) {
   };
   const news = need("What's new").split(/^(?=\d+\.\d+\.\d+:$)/m).find((p) => p.startsWith(`${version}:\n`));
   if (!news) throw new Error(`store/listing.md: "What's new" has nothing for ${version}`);
-  const link = (name) => {
-    const url = markdown.match(new RegExp(`\\*\\*${name}:\\*\\* (https://\\S+?)\\.?(?=\\s|$)`))?.[1];
-    if (!url) throw new Error(`store/listing.md: the ${name} link is missing`);
-    return url;
-  };
   const out = {
-    privacyPolicy: link('Privacy policy'),
-    websiteUrl: link('Website'),
-    supportContact: link('Support'),
     description: need('Description'),
     shortDescription: need('Short description'),
     features: need('Features').split('\n').map((l) => l.replace(/^- /, '').trim()).filter(Boolean),

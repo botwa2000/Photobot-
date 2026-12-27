@@ -13,9 +13,6 @@ test('store/listing.md is complete for this version and within the Store limits'
   assert.match(l.description, /^BoniGallery/);
   assert.ok(l.features.every((f) => !f.startsWith('-')));
   assert.match(l.notes, /^No account/);
-  assert.equal(l.privacyPolicy, 'https://bonitool.com/privacy/bonigallery');
-  assert.equal(l.websiteUrl, 'https://bonitool.com');
-  assert.equal(l.supportContact, 'https://bonitool.com/imprint');
   assert.ok(!l.releaseNotes.includes(`${version}:`));
   assert.throws(() => parseListing(md, '99.0.0'), /nothing for 99/);
 });

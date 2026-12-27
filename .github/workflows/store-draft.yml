@@ -1,7 +1,7 @@
 name: Microsoft Store draft
 
 # By hand only. "draft" uploads the tested Store package of a finished build of main as a draft, sets the
-# texts and links of store/listing.md and checks them; nothing is submitted. "submit" checks that draft
+# texts of store/listing.md and checks them; nothing is submitted. "submit" checks that draft
 # and hands it to certification: only after the owner's explicit yes.
 on:
   workflow_dispatch:
