@@ -2,7 +2,7 @@
 
 BoniGallery is an offline desktop gallery that reads thousands of files it did not create. Any one of them could be crafted by an attacker: a photo from a messenger, a download, or a shared drive. This document lists the threats we considered, what BoniGallery does about each one, and what it cannot do.
 
-Report security problems privately through GitHub's **Report a vulnerability** (Security tab). Please don't open a public issue.
+Report security problems by email to contact@bonifatus.com. Please don't publish them.
 
 ## What we protect
 

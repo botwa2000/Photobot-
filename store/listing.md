@@ -2,7 +2,7 @@
 
 Upload `BoniGallery-Store-x.y.z.msix` (artifact **BoniGallery-Store** of the GitHub build). It is unsigned on purpose: the Store signs it.
 
-**Category:** Photo & video. **Privacy policy:** https://github.com/botwa2000/Photobot-/blob/main/PRIVACY.md
+**Category:** Photo & video. **Privacy policy:** https://bonitool.com/privacy/bonigallery
 
 ## Short description
 
