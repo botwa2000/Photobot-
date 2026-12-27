@@ -42,6 +42,9 @@ photo gallery, photo organizer, photo viewer, video gallery, face recognition, o
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.0.2:
+- The privacy policy and contact are now at bonitool.com
+
 ## Why the app needs runFullTrust
 
 BoniGallery is a desktop app built with Electron. It needs full trust to run as a desktop program, to read the photo folders the user chooses on any drive, to watch them for changes, and to start its bundled FFmpeg program for video previews.
