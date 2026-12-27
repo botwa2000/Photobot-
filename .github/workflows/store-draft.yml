@@ -1,0 +1,78 @@
+name: Microsoft Store draft
+
+# By hand only. "draft" uploads the tested Store package of a finished build of main as a draft, sets the
+# texts and links of store/listing.md and checks them; nothing is submitted. "submit" checks that draft
+# and hands it to certification: only after the owner's explicit yes.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: draft uploads, submit starts certification
+        type: choice
+        options: [draft, submit]
+        default: draft
+      build:
+        description: Run ID of the build whose package is uploaded (for draft)
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: store-draft
+
+jobs:
+  store:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: microsoft-store
+    env:
+      TENANT_ID: ${{ secrets.PARTNER_CENTER_TENANT_ID }}
+      CLIENT_ID: ${{ secrets.PARTNER_CENTER_CLIENT_ID }}
+      CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+      SELLER_ID: ${{ secrets.PARTNER_CENTER_SELLER_ID }}
+      APP_ID: ${{ vars.MSSTORE_APP_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The package must come from a successful build of main
+        if: inputs.step == 'draft'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          [[ "$BUILD" =~ ^[0-9]+$ ]] || { echo "::error::Give the run ID of the build."; exit 1; }
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD" -q '.path+" "+.head_branch+" "+.event+" "+.conclusion')
+          echo "$state"
+          [ "$state" = ".github/workflows/build.yml main push success" ] || { echo "::error::Not a successful build of main."; exit 1; }
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.step == 'draft'
+        with:
+          name: BoniGallery-Store
+          path: store-package
+          run-id: ${{ inputs.build }}
+          github-token: ${{ github.token }}
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: inputs.step == 'draft'
+
+      - name: Upload the draft
+        if: inputs.step == 'draft'
+        shell: bash
+        run: |
+          msstore reconfigure --tenantId "$TENANT_ID" --clientId "$CLIENT_ID" --clientSecret "$CLIENT_SECRET" --sellerId "$SELLER_ID"
+          msstore settings --enableTelemetry false
+          msstore publish "$(ls store-package/*.msix | head -1)" --appId "$APP_ID" --replacePackages --noCommit
+          node scripts/store-listing.js --draft
+
+      - name: Submit to the Microsoft Store
+        if: inputs.step == 'submit'
+        shell: bash
+        run: node scripts/store-listing.js --submit

@@ -3,6 +3,7 @@
 Upload `BoniGallery-Store-x.y.z.msix` (artifact **BoniGallery-Store** of the GitHub build). It is unsigned on purpose: the Store signs it.
 
 **Category:** Photo & video. **Privacy policy:** https://bonitool.com/privacy/bonigallery
+**Website:** https://bonitool.com. **Support:** https://bonitool.com/imprint
 
 ## Short description
 
@@ -50,5 +51,7 @@ Leave empty for the first submission (Partner Center asks for that).
 BoniGallery is a desktop app built with Electron. It needs full trust to run as a desktop program, to read the photo folders the user chooses on any drive, to watch them for changes, and to start its bundled FFmpeg program for video previews.
 
 ## Notes for certification
+
+Entered on Partner Center → Additional Testing Information.
 
 No account is needed. On first start, choose "Add my Pictures folder" or "Choose a folder" and pick any folder with photos. Face recognition is off by default (Settings > Face recognition & smart tags). It runs locally on the PC; no biometric data leaves the device. The app makes no network requests.
