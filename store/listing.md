@@ -43,6 +43,10 @@ photo gallery, photo organizer, photo viewer, video gallery, face recognition, o
 
 Leave empty for the first submission (Partner Center asks for that).
 
+1.1.0:
+- Settings have a field for your activation key from bonitool.com
+- BoniGallery is still free, with all features and without a key
+
 1.0.2:
 - The privacy policy and contact are now at bonitool.com
 

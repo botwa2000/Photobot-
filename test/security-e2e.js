@@ -203,6 +203,7 @@ async function check(name, fn) {
       assert.ok(await rejects("(a) => a.addFolders(['/tmp/x\\u0000y'])"));
       assert.ok(await rejects("(a) => a.setSettings({ theme: 'x' })"));
       assert.ok(await rejects("(a) => a.setSettings({ types: { exe: true } })"));
+      assert.deepEqual(await page.evaluate(async () => [(await window.photobot.setKey('BONIGALLERY-ABC')).status, (await window.photobot.getKey()).status]), ['invalid', 'none']);
       // SQL-like text is just text.
       const r = await page.evaluate(() => window.photobot.query({ text: "' OR 1=1 --" }, 'all').then((r) => ({ ...r, items: r.items.rows.map((row) => Object.fromEntries(r.items.cols.map((c, i) => [c, row[i]]))) })));
       assert.equal(r.items.length, 0);

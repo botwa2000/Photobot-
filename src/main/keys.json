@@ -1,0 +1,8 @@
+{
+  "app": "bonigallery",
+  "version": 1,
+  "appBits": { "bonidms": 1, "bonigallery": 2, "bonipdf": 4 },
+  "names": { "bonidms": "BoniDMS", "bonigallery": "BoniGallery", "bonipdf": "BoniPDF" },
+  "kinds": { "free": 1, "paid": 2 },
+  "publicKeys": ["MCowBQYDK2VwAyEA6RqY6GnVNyfVtKwB3r0aNY/tIYTdxCdLV90Ybn3ILws="]
+}

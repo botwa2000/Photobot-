@@ -1,6 +1,6 @@
 # BoniGallery privacy policy
 
-Last updated: 20 December 2026. BoniGallery is published by Bonifatus.
+Last updated: 30 December 2026. BoniGallery is published by Bonifatus.
 
 **BoniGallery does not collect, upload, sell or share any of your data.** It has no account, no advertising, no telemetry and no server. It works on your PC, offline.
 
@@ -10,7 +10,7 @@ BoniGallery reads the photos and videos in the folders you add, including the in
 
 ## What BoniGallery stores, and where
 
-It keeps an index of your library and small preview pictures in its own data folder on your PC. The index contains file locations, dates, places, tags, the names you give to people and your favorites. Bonifatus cannot see any of it.
+It keeps an index of your library and small preview pictures in its own data folder on your PC. The index contains file locations, dates, places, tags, the names you give to people, your favorites and, if you entered one, your activation key. Bonifatus cannot see any of it.
 
 - Version from the Microsoft Store: `%LOCALAPPDATA%\Packages\Bonifatus.BoniGallery_d1qeh94jwjyq6`. Windows deletes it when you uninstall the app.
 - Version from the installer: `%APPDATA%\BoniGallery`. It stays when you uninstall; delete the folder to remove it.

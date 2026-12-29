@@ -190,6 +190,7 @@ h1, h2, h3 { margin: 0; letter-spacing: -0.01em; }
 .btn-outline[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent-line); }
 .btn-primary { border: 0; background: var(--accent); color: #fff; }
 .btn-primary:hover { filter: brightness(1.08); }
+.danger-text { color: var(--danger); }
 .btn-primary.danger { background: var(--danger); }
 .btn-ghost { border: 0; background: transparent; color: inherit; }
 .btn-ghost:hover { background: rgba(127, 127, 127, 0.14); }

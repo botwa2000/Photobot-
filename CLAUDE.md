@@ -29,3 +29,7 @@
 ## Introduction slides
 
 `src/renderer/js/intro.js` and `css/intro.css` are shared with BoniDMS and pdfBot: keep the copies the same. Only `slides.js` (texts and pictures) differs. Tests set `PHOTOBOT_SKIP_INTRO`.
+
+## Activation keys
+
+`src/main/keys.js` checks keys from bonitool.com offline; `keys.json` holds the public half of the signing key. `keys.js` and `test/unit/keys.test.js` are the same in BoniDMS, BoniGallery and BoniPDF: keep the copies the same. The site makes the keys (`src/keys.js` in the repository `bonitool`). Nothing is locked without a key: the app is free today.

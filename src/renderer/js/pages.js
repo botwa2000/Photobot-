@@ -204,8 +204,26 @@ export async function openDiagnostics(ready) {
   await load();
 }
 
+/** What the settings say about the activation key (see src/main/keys.js). */
+function keyText(k) {
+  if (k.status !== 'ok') return 'BoniGallery is free today, with all features. If you have a key from bonitool.com, enter it here.';
+  return k.kind === 'free' ? 'Your key is valid. BoniGallery stays free for you for life.' : `Your key is valid. Paid version for: ${k.apps.join(', ')}.`;
+}
+
+/** Saves the key from the field; a wrong one leaves the stored one alone. */
+async function saveKey(page, again) {
+  const r = await api.setKey(page.querySelector('#key-text').value);
+  if (r.status === 'ok') {
+    toast('Your key is valid. Thank you!');
+    return again();
+  }
+  const note = page.querySelector('#key-error');
+  note.hidden = false;
+  note.textContent = r.status === 'other' ? `This key is for ${r.apps.join(', ')}, not for BoniGallery.` : r.status === 'none' ? 'Paste your key first.' : 'This key is not valid. Copy the whole key from the e-mail: it is one long line.';
+}
+
 export async function renderSettings(el) {
-  const [s, info, stats, ai, check] = await Promise.all([api.getSettings(), api.info(), api.stats(), api.aiStatus(), api.installLast()]);
+  const [key, s, info, stats, ai, check] = await Promise.all([api.getKey(), api.getSettings(), api.info(), api.stats(), api.aiStatus(), api.installLast()]);
   const themes = [['system', 'Same as Windows'], ['light', 'Light'], ['dark', 'Dark']];
   el.innerHTML = `
     <div class="page-head"><h1>Settings</h1></div>
@@ -228,6 +246,12 @@ export async function renderSettings(el) {
         <div><button class="btn-outline btn-sm" data-ai-delete>${icon('trash', 14)}Delete face data</button></div></div>
       <div class="info-card"><h2>Installation</h2>${installHtml(check)}
         <div><button class="btn-outline btn-sm" data-install-check>${icon('shield', 14)}Check now</button></div></div>
+      <div class="info-card"><h2>Activation key</h2>
+        <p id="key-state">${esc(keyText(key))}</p>
+        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIGALLERY-…"></label>
+        <p class="small danger-text" id="key-error" role="alert" hidden></p>
+        <div><button class="btn-outline btn-sm" id="key-save">Save key</button></div>
+        <p class="small">The key is checked on this PC. BoniGallery does not go online for it.</p></div>
       <div class="info-card"><h2>About BoniGallery</h2>
         <p>Version ${esc(info.version)}</p>
         <p class="small">Keyboard: ← → next/previous · F favorite · R rotate · I info · S slideshow · Del delete · Ctrl+K search · Ctrl+A select all · Esc close</p>
@@ -252,6 +276,7 @@ export async function renderSettings(el) {
       applyTheme(th.dataset.setTheme);
       return renderSettings(el);
     }
+    if (hit('#key-save')) return void saveKey(el, () => renderSettings(el));
     if (hit('[data-open-data]')) api.openDataDir();
     // The whole row works, not just the small switch (as in Windows Settings).
     const sm = hit('[data-smart]') || (hit('.switch-row') && el.querySelector('[data-smart]'));

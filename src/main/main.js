@@ -13,6 +13,7 @@ const { Recognizer } = require('./recognition');
 const { runInstallCheck } = require('./installcheck');
 const { Compressor, LEVELS, ffmpegPath } = require('./compress');
 const osThumbs = require('./os-thumbs');
+const keys = require('./keys');
 const { Watchdog } = require('./watchdog');
 const { dataFolders, findPrevious, isInUse, takeOver } = require('./data-folder');
 
@@ -587,6 +588,14 @@ function registerIpc() {
       else scanner.unwatchAll();
     }
     return next;
+  });
+  // The stored key is checked again at every use, so editing the database gains nothing.
+  handle('key:get', () => keys.check(db.getSetting('activationKey', null)));
+  handle('key:set', (text) => {
+    const key = v.str(text, 1000, { allowEmpty: true });
+    const r = keys.check(key);
+    if (r.status === 'ok') db.setSetting('activationKey', keys.clean(key));
+    return r;
   });
   handle('ai:status', () => recognizer.status());
   // People: each action answers with {undo: id, …}; ai:undo takes the newest one back.
