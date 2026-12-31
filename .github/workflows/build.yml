@@ -55,6 +55,8 @@ jobs:
       - name: Feature tests (rotate, print, copy, edit-with, timeline, recognition)
         timeout-minutes: 10
         run: node test/features-e2e.js --shots
+      - name: Limits of the free version in the real app
+        run: node test/plus-e2e.js
 
       - name: Security tests (hostile files, XSS, IPC, navigation, network, permissions)
         timeout-minutes: 10

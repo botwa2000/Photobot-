@@ -1,6 +1,6 @@
 // Places, Tags, Folders and Settings pages.
 import { icon } from './icons.js';
-import { api, esc, num, plural, thumbUrl, ask, confirmBox, toast } from './util.js';
+import { api, esc, num, plural, thumbUrl, ask, confirmBox, toast, plus, loadPlus } from './util.js';
 import { introduce } from './slides.js';
 
 function applyTheme(theme) {
@@ -206,6 +206,8 @@ export async function openDiagnostics(ready) {
 
 /** What the settings say about the activation key (see src/main/keys.js). */
 function keyText(k) {
+  if (k.status !== 'ok' && plus.on && plus.early) return 'You used BoniGallery before Plus existed. All features stay free for you on this PC.';
+  if (k.status !== 'ok' && plus.on) return `Free version, as long as you like, for any number of photos. BoniGallery Plus recognises more than ${plus.free.people} people and compresses more than ${plus.free.compressFiles} files at a time.`;
   if (k.status !== 'ok') return 'BoniGallery is free today, with all features. If you have a key from bonitool.com, enter it here.';
   return k.kind === 'free' ? 'Your key is valid. BoniGallery stays free for you for life.' : `Your key is valid. Paid version for: ${k.apps.join(', ')}.`;
 }
@@ -214,6 +216,7 @@ function keyText(k) {
 async function saveKey(page, again) {
   const r = await api.setKey(page.querySelector('#key-text').value);
   if (r.status === 'ok') {
+    await loadPlus();
     toast('Your key is valid. Thank you!');
     return again();
   }
@@ -250,7 +253,7 @@ export async function renderSettings(el) {
         <p id="key-state">${esc(keyText(key))}</p>
         <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIGALLERY-…"></label>
         <p class="small danger-text" id="key-error" role="alert" hidden></p>
-        <div><button class="btn-outline btn-sm" id="key-save">Save key</button></div>
+        <div><button class="btn-outline btn-sm" id="key-save">Save key</button>${plus.full ? '' : ' <button class="btn-outline btn-sm" id="plus-site">See BoniGallery Plus</button>'}</div>
         <p class="small">The key is checked on this PC. BoniGallery does not go online for it.</p></div>
       <div class="info-card"><h2>About BoniGallery</h2>
         <p>Version ${esc(info.version)}</p>
@@ -276,6 +279,7 @@ export async function renderSettings(el) {
       applyTheme(th.dataset.setTheme);
       return renderSettings(el);
     }
+    if (hit('#plus-site')) return void api.openUrl(plus.url);
     if (hit('#key-save')) return void saveKey(el, () => renderSettings(el));
     if (hit('[data-open-data]')) api.openDataDir();
     // The whole row works, not just the small switch (as in Windows Settings).

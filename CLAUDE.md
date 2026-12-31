@@ -32,4 +32,11 @@
 
 ## Activation keys
 
-`src/main/keys.js` checks keys from bonitool.com offline; `keys.json` holds the public half of the signing key. `keys.js` and `test/unit/keys.test.js` are the same in BoniDMS, BoniGallery and BoniPDF: keep the copies the same. The site makes the keys (`src/keys.js` in the repository `bonitool`). Nothing is locked without a key: the app is free today.
+`src/main/keys.js` checks keys from bonitool.com offline; `keys.json` holds the public half of the signing key. `keys.js` and `test/unit/keys.test.js` are the same in BoniDMS, BoniGallery and BoniPDF: keep the copies the same. The site makes the keys (`src/keys.js` in the repository `bonitool`).
+
+## Free and Plus
+
+`src/main/plus.js` (the same in all three apps) decides whether the free version's limits apply; `plus.json` holds them: 3 people named by their faces, 10 files per compression.
+**`"on": false` means nothing is limited. Turn it on only when buying works (Stripe) and the owner says so.** `BONI_PLUS=on` shows the limits in a development run; `test/plus-e2e` checks them.
+Rules agreed with the owner: opening, searching, saving, exporting and backups are never limited; no reminders, the price page is offered only when a limit is reached; whoever used the app before keeps every feature.
+The link `bonigallery://key/<key>` enters a key (registered through `build.protocols` in the Store package).

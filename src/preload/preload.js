@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('photobot', {
   setSettings: invoke('settings:set'),
   getKey: invoke('key:get'),
   setKey: invoke('key:set'),
+  linkedKey: invoke('key:linked'),
+  plus: invoke('plus:get'),
   info: invoke('app:info'),
   openDataDir: invoke('app:openDataDir'),
   clearCache: invoke('app:clearCache'),
@@ -73,7 +75,7 @@ contextBridge.exposeInMainWorld('photobot', {
   alive: () => ipcRenderer.send('ui:alive'),
   pathForFile: (file) => webUtils.getPathForFile(file),
   on: (channel, fn) => {
-    if (!['scan:progress', 'library:changed', 'ai:progress', 'install:checked', 'compress:progress', 'diag:show'].includes(channel)) return () => {};
+    if (!['scan:progress', 'library:changed', 'ai:progress', 'install:checked', 'compress:progress', 'diag:show', 'key:linked'].includes(channel)) return () => {};
     const listener = (_e, payload) => fn(payload);
     ipcRenderer.on(channel, listener);
     return () => ipcRenderer.removeListener(channel, listener);

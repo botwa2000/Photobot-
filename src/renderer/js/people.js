@@ -2,7 +2,7 @@
 // "review faces" page of one person or group. Everything here can be undone.
 import { icon } from './icons.js';
 import { showMenu } from './menu.js';
-import { api, $, esc, num, plural, thumbUrl, formatShort, ask, toast } from './util.js';
+import { api, $, esc, num, plural, thumbUrl, formatShort, ask, toast, morePeople } from './util.js';
 
 /** CSS for a face crop: shows only the face box of a photo's thumbnail. */
 export function faceStyle(itemId, box) {
@@ -157,6 +157,7 @@ async function renderOverview() {
     const name = await ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: names, ok: 'Save' });
     if (!name) return;
     const r = await api.aiNameGroup(grp, name);
+    if (r.limit) return morePeople();
     await done(r, `Tagged ${name} in ${plural(r.photos, 'photo')}.${foundMore(r)}`);
   };
   const rename = async (p) => {
@@ -243,6 +244,7 @@ async function mergeParts(parts, named, names) {
     if (name === null) return;
   }
   const r = await api.aiMerge(parts, name || null);
+  if (r.limit) return morePeople();
   await done(r, `Merged${name ? ` into ${name}` : ''}: ${plural(r.photos, 'photo')}.${foundMore(r)}`);
 }
 
@@ -356,6 +358,7 @@ async function renderReview() {
       const name = await ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: names, ok: 'Save' });
       if (!name) return undefined;
       const r = await api.aiNameGroup(c.id, name);
+      if (r.limit) return morePeople();
       ui.view = null;
       return done(r, `Tagged ${name} in ${plural(r.photos, 'photo')}.${foundMore(r)}`);
     }
@@ -393,6 +396,7 @@ async function renderReview() {
       const name = await ask({ title: 'Who is this?', label: `Name for ${plural(picked.length, 'face')}`, placeholder: 'e.g. Anna', suggestions: names.filter((n) => n !== c.name), ok: 'Save' });
       if (!name) return undefined;
       const r = await api.aiMoveFaces(picked, name);
+      if (r.limit) return morePeople();
       return done(r, `${plural(picked.length, 'face')} moved to ${name}.${foundMore(r)}`);
     }
     if (hit('[data-out]')) {

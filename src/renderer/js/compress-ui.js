@@ -1,6 +1,6 @@
 // "Compress" dialog: choose quality and where results go, then follow progress.
 import { icon } from './icons.js';
-import { api, esc, num, formatBytes, toast } from './util.js';
+import { api, esc, num, formatBytes, toast, plus } from './util.js';
 
 const LEVEL_TEXT = {
   high: { title: 'High quality', photo: 'Photos up to 4096 px, JPEG 90%', video: 'Videos keep their resolution (up to 4K)', note: 'Looks the same. Typically saves 40–60%.' },
@@ -20,10 +20,12 @@ function ensureDialog() {
 }
 
 /** Opens the compress dialog for these library items ({id, kind, size}). */
-export async function openCompress(items, onDone) {
+export async function openCompress(all, onDone) {
   const d = ensureDialog();
   const info = await api.compressInfo();
   if (info.status && info.status.running) return showProgress(info.status, onDone);
+  const max = plus.full ? Infinity : plus.free.compressFiles;
+  const items = all.slice(0, max);
   const photos = items.filter((i) => i.kind === 'photo');
   const videos = items.filter((i) => i.kind === 'video');
   const bytes = (list) => list.reduce((n, i) => n + (i.size || 0), 0);
@@ -38,6 +40,7 @@ export async function openCompress(items, onDone) {
       <h2>${icon('compress', 20)} Compress ${items.length === 1 ? 'this item' : `${num(items.length)} items`}</h2>
       <p class="muted small">${num(photos.length)} photo${photos.length === 1 ? '' : 's'} · ${num(videos.length)} video${videos.length === 1 ? '' : 's'} · ${formatBytes(total)} now</p>
       ${videos.length && !info.video ? '<p class="bad-line small">The video encoder is missing from this installation — videos will be skipped.</p>' : ''}
+      ${all.length > max ? `<p class="small">The free version compresses ${num(max)} files at a time: these are the first ${num(max)} of ${num(all.length)}. <button type="button" class="link-btn" data-plus>BoniGallery Plus does all at once</button></p>` : ''}
       <div class="levels" role="radiogroup" aria-label="Quality">
         ${Object.keys(LEVEL_TEXT).map((k) => `
           <button type="button" role="radio" aria-checked="${k === level}" class="level" data-level="${k}">
@@ -65,6 +68,7 @@ export async function openCompress(items, onDone) {
       localStorage.setItem('pb.compressLevel', level);
       return render();
     }
+    if (e.target.closest('[data-plus]')) return void api.openUrl(plus.url);
     if (e.target.closest('[data-choose]')) {
       e.preventDefault();
       outDir = await api.compressChooseDir();

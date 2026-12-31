@@ -135,13 +135,24 @@ export function ask({ title, label, placeholder = '', value = '', suggestions = 
   });
 }
 
-export function confirmBox({ title, message, ok = 'OK', danger = false }) {
+/** What the free version includes and whether it applies here (see src/main/plus.js). */
+export const plus = { full: true, on: false, free: {}, url: '' };
+export const loadPlus = async () => Object.assign(plus, await api.plus());
+/** Something that needs Plus. */
+export async function plusBox(title, message) {
+  if (await confirmBox({ title, message: `${message} Paid once, no subscription. If you already have a key, enter it in Settings.`, ok: 'See BoniGallery Plus', cancel: 'Not now' })) api.openUrl(plus.url);
+}
+/** Naming somebody was refused because the free version's people are used up. */
+export const morePeople = () => plusBox('Recognise more people', `The free version recognises ${plus.free.people} people. They stay, and you can go on adding photos to them. With BoniGallery Plus there is no limit.`);
+
+export function confirmBox({ title, message, ok = 'OK', cancel = 'Cancel', danger = false }) {
   return new Promise((resolve) => {
     const dlg = $('#confirm');
     $('#confirm-title').textContent = title;
     $('#confirm-msg').textContent = message;
     const okBtn = $('#confirm-ok');
     okBtn.textContent = ok;
+    $('#confirm-cancel').textContent = cancel;
     okBtn.classList.toggle('danger', danger);
     const done = (v) => {
       dlg.onclose = null;

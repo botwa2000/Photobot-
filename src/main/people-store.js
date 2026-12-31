@@ -716,6 +716,14 @@ class PeopleStore {
     return this.personId(name);
   }
 
+  /** People you named by their faces, and whether this name would be another one. */
+  namedPeople() {
+    return this.st("SELECT count(DISTINCT person_id) AS n FROM faces WHERE how = 'user' AND person_id IS NOT NULL").get().n;
+  }
+  isNamed(name) {
+    return !!this.st("SELECT 1 FROM faces f JOIN people p ON p.id = f.person_id WHERE p.name = ? AND f.how = 'user' LIMIT 1").get(name);
+  }
+
   /** Confirms faces as a person (you said so). */
   giveFaces(ids, pid) {
     const items = new Set();

@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { api, $, $$, esc, num, plural, thumbUrl, debounce, store, save, toast, ask } from './util.js';
+import { api, $, $$, esc, num, plural, thumbUrl, debounce, store, save, toast, ask, loadPlus } from './util.js';
 import { Grid } from './grid.js';
 import { Timeline } from './timeline.js';
 import { Viewer } from './viewer.js';
@@ -821,6 +821,16 @@ document.addEventListener('drop', (e) => {
   if (paths.length) addFolders(paths);
 });
 
+/** After the button in the e-mail: says what came of the key. */
+async function linkedKey() {
+  const r = await api.linkedKey();
+  if (!r) return;
+  await loadPlus();
+  if (r.status !== 'ok') toast(r.status === 'other' ? `This key is for ${r.apps.join(', ')}, not for BoniGallery.` : 'The key in this link is not valid. Copy the whole key from the e-mail into Settings.');
+  else toast(r.kind === 'free' ? 'Your key is active. BoniGallery stays free for you for life.' : 'Your key is active. Thank you!');
+}
+api.on('key:linked', linkedKey);
+
 // ---------------- start ----------------
 function applyTheme(theme) {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
@@ -829,8 +839,10 @@ function applyTheme(theme) {
 
 (async () => {
   const settings = await api.getSettings();
+  await loadPlus();
   applyTheme(settings.theme);
   introduce(settings, api.setSettings).catch((e) => api.log(`introduction: ${e.message}`));
   await refreshNav();
   go('library', 'all');
+  await linkedKey();
 })();

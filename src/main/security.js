@@ -7,7 +7,7 @@ const APP_ORIGIN = 'app://photobot';
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer');
 
 // The only web pages the app may open, and only in the user's browser.
-const EXTERNAL_HOSTS = new Set(['www.openstreetmap.org']);
+const EXTERNAL_HOSTS = new Set(['www.openstreetmap.org', 'bonitool.com']);
 
 // The UI is fully offline: these are the only URL schemes the app's pages may load.
 const ALLOWED_SCHEMES = new Set(['app:', 'pb:', 'devtools:', 'chrome-extension:']);

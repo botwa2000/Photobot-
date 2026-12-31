@@ -40,6 +40,12 @@
       "output": "dist",
       "buildResources": "build"
     },
+    "protocols": {
+      "name": "BoniGallery",
+      "schemes": [
+        "bonigallery"
+      ]
+    },
     "files": [
       "src/**/*",
       "build/icon.png",

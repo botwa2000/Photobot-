@@ -1,0 +1,6 @@
+{
+  "on": false,
+  "scheme": "bonigallery",
+  "url": "https://bonitool.com/pricing",
+  "free": { "people": 3, "compressFiles": 10 }
+}

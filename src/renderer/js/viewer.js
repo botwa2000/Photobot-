@@ -2,7 +2,7 @@
 import { icon } from './icons.js';
 import { showEditMenu, copyOne, printItems } from './menu.js';
 import { faceStyle } from './people.js';
-import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast, ask } from './util.js';
+import { api, $, esc, formatFull, formatBytes, formatDuration, thumbUrl, fileUrl, toast, ask, morePeople } from './util.js';
 
 export class Viewer {
   constructor(root, { onChange, onFilter }) {
@@ -203,7 +203,7 @@ export class Viewer {
       if (nf) {
         ask({ title: 'Who is this?', label: 'Name', placeholder: 'e.g. Anna', suggestions: this.peopleNames, ok: 'Save' }).then(async (name) => {
           if (!name) return;
-          await api.aiMoveFaces([+nf.dataset.nameFace], name);
+          if ((await api.aiMoveFaces([+nf.dataset.nameFace], name)).limit) return void morePeople();
           if (!this.peopleNames.includes(name)) this.peopleNames.push(name);
           await this.reload();
           toast(`Tagged ${name} — other photos of them will be recognised too`);

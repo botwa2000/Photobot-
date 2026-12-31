@@ -14,6 +14,7 @@ const { runInstallCheck } = require('./installcheck');
 const { Compressor, LEVELS, ffmpegPath } = require('./compress');
 const osThumbs = require('./os-thumbs');
 const keys = require('./keys');
+const plus = require('./plus');
 const { Watchdog } = require('./watchdog');
 const { dataFolders, findPrevious, isInUse, takeOver } = require('./data-folder');
 
@@ -59,6 +60,7 @@ let thumbs = null;
 let recognizer = null;
 let compressor = null;
 let watchdog = null;
+let linkedKey = null; // what came of a key from an app link, until the window asks
 let logInfo = () => {};
 
 function settings() {
@@ -69,15 +71,30 @@ function settings() {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_e, argv) => {
     if (win) {
       if (win.isMinimized()) win.restore();
       win.focus();
+      if (takeLinkedKey(argv)) send('key:linked');
     }
   });
   // Before anything else is opened, so the library of the earlier version is in place.
   app.whenReady().then(() => takeOverPrevious() && start());
 }
+
+/** Checks a key and keeps it when it is right; a wrong one leaves the stored one alone. */
+function saveKey(text) {
+  const r = keys.check(text);
+  if (r.status === 'ok') db.setSetting('activationKey', keys.clean(text));
+  return r;
+}
+/** The button in the e-mail opens BoniGallery with the key. */
+function takeLinkedKey(argv) {
+  const key = plus.keyInLink(argv);
+  if (key) linkedKey = saveKey(key);
+  return !!key;
+}
+const plusState = () => plus.state(db.getSetting('activationKey', null), db.getSetting('early', null));
 
 app.on('window-all-closed', () => {
   scanner?.unwatchAll();
@@ -144,6 +161,8 @@ function start() {
   startLog(dataDir);
   osThumbs.setLogger((m) => logInfo(m));
   db = new PhotoDb(path.join(dataDir, 'photobot.db'));
+  db.setSetting('early', plus.early(db.getSetting('early', null), db.getSetting('installedVersion', null) || db.listFolders().length));
+  takeLinkedKey(process.argv);
   try {
     fs.chmodSync(path.join(dataDir, 'photobot.db'), 0o600);
   } catch {
@@ -592,17 +611,25 @@ function registerIpc() {
   // The stored key is checked again at every use, so editing the database gains nothing.
   handle('key:get', () => keys.check(db.getSetting('activationKey', null)));
   handle('key:set', (text) => {
-    const key = v.str(text, 1000, { allowEmpty: true });
-    const r = keys.check(key);
-    if (r.status === 'ok') db.setSetting('activationKey', keys.clean(key));
+    return saveKey(v.str(text, 1000, { allowEmpty: true }));
+  });
+  handle('key:linked', () => {
+    const r = linkedKey;
+    linkedKey = null;
     return r;
   });
+  handle('plus:get', plusState);
   handle('ai:status', () => recognizer.status());
   // People: each action answers with {undo: id, …}; ai:undo takes the newest one back.
   const who = recognizer.people;
   const changed = (r) => {
     send('library:changed');
     return r;
+  };
+  /** The free version names a few people; adding faces to someone already named is never limited. */
+  const named = (name, run) => {
+    const p = plusState();
+    return !p.full && name && !who.isNamed(name) && who.namedPeople() >= p.free.people ? { limit: true } : changed(run());
   };
   handle('ai:groups', (hidden) => who.groupsList({ hidden: hidden === true }));
   handle('ai:people', () => who.peopleList());
@@ -611,9 +638,18 @@ function registerIpc() {
   handle('ai:suggestions', () => who.suggestions());
   handle('ai:cluster', (c) => who.clusterFaces(...Object.values(v.cluster(c))));
   handle('ai:similar', (c, ids) => who.similarFaces(...Object.values(v.cluster(c)), v.ids(ids, 20000)));
-  handle('ai:nameGroup', (grp, name) => changed(who.nameGroup(v.id(grp), v.str(name, 80))));
-  handle('ai:merge', (parts, name) => changed(who.merge(v.clusters(parts), v.optStr(name, 80))));
-  handle('ai:moveFaces', (ids, name) => changed(who.moveFaces(v.ids(ids, 20000), v.str(name, 80))));
+  handle('ai:nameGroup', (grp, name) => {
+    const [g, n] = [v.id(grp), v.str(name, 80)];
+    return named(n, () => who.nameGroup(g, n));
+  });
+  handle('ai:merge', (parts, name) => {
+    const [p, n] = [v.clusters(parts), v.optStr(name, 80)];
+    return named(p.some((x) => x.kind === 'person') ? null : n, () => who.merge(p, n));
+  });
+  handle('ai:moveFaces', (ids, name) => {
+    const [list, n] = [v.ids(ids, 20000), v.str(name, 80)];
+    return named(n, () => who.moveFaces(list, n));
+  });
   handle('ai:rejectFaces', (ids) => changed(who.rejectFaces(v.ids(ids, 20000))));
   handle('ai:splitGroup', (grp, ids) => changed(who.splitGroup(v.id(grp), v.ids(ids, 20000))));
   handle('ai:keepApart', (a, b) => who.keepApart(v.cluster(a), v.cluster(b)));
@@ -641,6 +677,8 @@ function registerIpc() {
     const list = v.ids(ids, 100000);
     const lv = v.oneOf(level, Object.keys(LEVELS));
     const md = v.oneOf(mode, ['copy', 'replace']);
+    const p = plusState();
+    if (!p.full && list.length > p.free.compressFiles) throw new Error('too many files for the free version');
     if (md === 'replace') {
       const { response } = await dialog.showMessageBox(win, {
         type: 'warning', buttons: ['Compress and replace', 'Cancel'], defaultId: 1, cancelId: 1, title: 'Replace originals?',
