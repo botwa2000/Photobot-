@@ -107,7 +107,8 @@ async function check(name, fn) {
       await page.click('[data-group="year"]');
       await page.waitForSelector('.ycard');
       const years = await page.$$eval('.ycard b', (els) => els.map((e) => e.textContent));
-      assert.deepEqual(years.slice(0, 3), ['2026', '2025', '2024']);
+      // Pictures without a date of their own carry the day of the checkout, so a later year can come first.
+      assert.deepEqual(years.filter((y) => Number(y) <= 2026).slice(0, 3), ['2026', '2025', '2024']);
       await shot('03-years');
       await page.click('[data-group="day"]');
       await page.waitForFunction(() => [...document.querySelectorAll('.ghead h2')].some((h) => /24/.test(h.textContent)));
