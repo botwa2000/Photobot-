@@ -1,41 +1,38 @@
 // Activation keys: what is accepted, what is not. The same file in BoniDMS, BoniGallery and BoniPDF.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
-const { check, clean } = require('../../src/main/keys');
+const fs = require('node:fs');
+const path = require('node:path');
+const { all, check, clean, printOf } = require('../../src/main/keys');
 const config = require('../../src/main/keys.json');
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const pair = () => crypto.generateKeyPairSync('ed25519');
-const pub = (p) => p.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
-const ours = pair();
-const cfg = { ...config, publicKeys: [pub(pair()), pub(ours)] };
-const ALL = Object.values(config.appBits).reduce((a, b) => a | b);
-const own = config.appBits[config.app];
-function make({ bits = own, kind = 1, version = 1, by = ours } = {}) {
-  const data = Buffer.from([version, kind, bits, 81, 0, 1, 2, 3]);
-  const all = [...data, ...crypto.sign(null, data, by.privateKey)].map((b) => b.toString(2).padStart(8, '0')).join('');
-  return `BONITEST-${all.match(/.{1,5}/g).map((b) => LETTERS[parseInt(b.padEnd(5, '0'), 2)]).join('')}`;
-}
+const ALL = Object.keys(config.names);
+const own = config.app;
+const others = ALL.filter((a) => a !== own);
+const codes = ['ABCD0123EFGH4567', 'JKMN89PQRSTVWXYZ', '0000111122223333', 'ZZZZYYYYXXXXWWWW'];
+const group = (apps, kind, ...list) => ({ apps, kind, prints: Buffer.concat(list.map(printOf).sort(Buffer.compare)) });
+const groups = [group([own], 'free', codes[0], codes[3]), group(ALL, 'paid', codes[1]), group(others, 'paid', codes[2])];
 
 test('a key for this app and a combined key are accepted', () => {
-  assert.deepEqual(check(make(), cfg), { status: 'ok', apps: [config.names[config.app]], kind: 'free' });
-  const all = check(make({ bits: ALL, kind: 2 }), cfg);
-  assert.deepEqual([all.status, all.apps.length, all.kind], ['ok', 3, 'paid']);
+  assert.deepEqual(check('BONITEST-ABCD-0123-EFGH-4567', groups), { status: 'ok', apps: [config.names[own]], kind: 'free' });
+  assert.equal(check('BONITEST-ZZZZ-YYYY-XXXX-WWWW', groups).status, 'ok');
+  const more = check('BONITOOL-JKMN-89PQ-RSTV-WXYZ', groups);
+  assert.deepEqual([more.status, more.apps.length, more.kind], ['ok', 3, 'paid']);
 });
 test('a key for another app is recognised as that', () => {
-  assert.equal(check(make({ bits: ALL & ~own }), cfg).status, 'other');
+  assert.equal(check('BONITOOL-0000-1111-2222-3333', groups).status, 'other');
 });
-test('spaces, line breaks and small letters from copying do no harm', () => {
-  const key = make();
-  assert.equal(check(`  ${key.slice(0, 40)}\r\n ${key.slice(40).toLowerCase()} `, cfg).status, 'ok');
-  assert.equal(clean(` ${key}\n`), key);
+test('typing it by hand: small letters, missing dashes, line breaks, O for 0 and l for 1 do no harm', () => {
+  for (const k of ['bonitool-jkmn-89pq-rstv-wxyz', ' BONITOOL JKMN89PQ\r\nRSTVWXYZ ']) assert.equal(check(k, groups).status, 'ok', k);
+  assert.equal(clean('bonitool-oooo-iill-2222-3333'), 'BONITOOL-0000-1111-2222-3333');
 });
-test('forged, changed and broken keys are refused', () => {
-  assert.equal(check('', cfg).status, 'none');
-  const key = make();
-  const bad = [make({ by: pair() }), make({ version: 9 }), make({ kind: 9 }), key.slice(0, -1), `${key}A`, 'BONI-1234-5678', 'x'.repeat(5000), 42, {}];
-  for (let i = 9; i < key.length - 1; i += 7) bad.push(key.slice(0, i) + (key[i] === 'A' ? 'B' : 'A') + key.slice(i + 1));
-  for (const b of bad) assert.equal(check(b, cfg).status, 'invalid', String(b).slice(0, 60));
-  assert.equal(check(key).status, 'invalid', 'a key made in a test must not work in the real app');
+test('wrong and broken keys are refused', () => {
+  assert.equal(check('', groups).status, 'none');
+  for (const bad of ['BONITEST-ABCD-0123-EFGH-4568', 'BONITEST-ABCD-0123-EFGH-456', 'BONITEST-ABCD-0123-EFGH-45677', 'ABCD-0123-EFGH-4567', 'BONITEST-UUUU-0123-EFGH-4567', 'x'.repeat(5000), 42, {}]) assert.equal(check(bad, groups).status, 'invalid', String(bad).slice(0, 60));
+  assert.equal(check('BONITEST-ABCD-0123-EFGH-4567').status, 'invalid', 'a key made in a test must not work in the real app');
+});
+test('the list of fingerprints is complete and sorted', () => {
+  const size = config.print.bytes;
+  assert.equal(fs.statSync(path.join(__dirname, '../../src/main/keys.bin')).size, config.groups.reduce((n, g) => n + g.count, 0) * size);
+  for (const { prints } of all()) for (let i = size; i < prints.length; i += size) assert.ok(Buffer.compare(prints.subarray(i - size, i), prints.subarray(i, i + size)) < 0);
 });

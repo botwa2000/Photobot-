@@ -1,29 +1,29 @@
 'use strict';
-// Keys for tests, signed with a throwaway pair the running app is told to accept. The same file in BoniDMS, BoniGallery and BoniPDF.
+// Keys for tests, which the running app is told to accept. The same file in BoniDMS, BoniGallery and BoniPDF.
 const crypto = require('crypto');
 const path = require('path');
 const config = require('../src/main/keys.json');
+const { printOf } = require('../src/main/keys');
 
 const MAIN = path.join(__dirname, '..', 'src', 'main');
-
-const pair = crypto.generateKeyPairSync('ed25519');
-const publicKey = pair.publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
+const made = [];
 
 function key(apps, kind = 'paid') {
-  const data = Buffer.from([config.version, config.kinds[kind], apps.reduce((n, a) => n | config.appBits[a], 0), 1, 1, ...crypto.randomBytes(3)]);
-  let bits = [...data, ...crypto.sign(null, data, pair.privateKey)].map((b) => b.toString(2).padStart(8, '0')).join('');
-  bits = bits.padEnd(Math.ceil(bits.length / 5) * 5, '0');
-  return `BONITOOL-${bits.match(/.{5}/g).map((x) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'[parseInt(x, 2)]).join('')}`;
+  const code = [...crypto.randomBytes(16)].map((b) => config.letters[b & 31]).join('');
+  made.push({ apps, kind, print: printOf(code).toString('hex') });
+  return `${apps.length === 1 ? apps[0].toUpperCase() : 'BONITOOL'}-${code.match(/.{4}/g).join('-')}`;
 }
+const KEYS = Object.fromEntries(Object.keys(config.names).map((a) => [a, key([a])]));
+const keyFor = (apps) => KEYS[apps[0]];
 
 /** Runs in the app: accepts the test keys and can shrink the free limits. */
-const accept = (app, free = {}) => app.evaluate((_e, [k, f, dir]) => {
+const accept = (app, free = {}) => app.evaluate((_e, [list, f, dir]) => {
   const req = process.mainModule.require;
-  req(`${dir}/keys.json`).publicKeys.push(k);
+  for (const { apps, kind, print } of list) req(`${dir}/keys.js`).all().push({ apps, kind, prints: Buffer.from(print, 'hex') });
   Object.assign(req(`${dir}/plus.json`).free, f);
-}, [publicKey, free, MAIN]);
+}, [made, free, MAIN]);
 
 /** What Windows does when the link in the e-mail is clicked while the app is open. */
 const link = (app, url) => app.evaluate(({ app: a }, u) => void a.emit('second-instance', {}, ['app.exe', u]), url);
 
-module.exports = { key, accept, link };
+module.exports = { key: keyFor, accept, link };

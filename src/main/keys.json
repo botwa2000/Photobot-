@@ -1,8 +1,18 @@
 {
   "app": "bonigallery",
-  "version": 1,
-  "appBits": { "bonidms": 1, "bonigallery": 2, "bonipdf": 4 },
-  "names": { "bonidms": "BoniDMS", "bonigallery": "BoniGallery", "bonipdf": "BoniPDF" },
-  "kinds": { "free": 1, "paid": 2 },
-  "publicKeys": ["MCowBQYDK2VwAyEA6RqY6GnVNyfVtKwB3r0aNY/tIYTdxCdLV90Ybn3ILws="]
+  "names": {"bonidms": "BoniDMS", "bonigallery": "BoniGallery", "bonipdf": "BoniPDF"},
+  "letters": "0123456789ABCDEFGHJKMNPQRSTVWXYZ",
+  "print": {"salt": "bonitool.com/keys", "rounds": 1000, "bytes": 10},
+  "groups": [
+    {"apps": ["bonidms"], "kind": "free", "count": 1000},
+    {"apps": ["bonigallery"], "kind": "free", "count": 1000},
+    {"apps": ["bonipdf"], "kind": "free", "count": 1000},
+    {"apps": ["bonidms"], "kind": "paid", "count": 20000},
+    {"apps": ["bonigallery"], "kind": "paid", "count": 20000},
+    {"apps": ["bonipdf"], "kind": "paid", "count": 20000},
+    {"apps": ["bonidms", "bonigallery"], "kind": "paid", "count": 20000},
+    {"apps": ["bonidms", "bonipdf"], "kind": "paid", "count": 20000},
+    {"apps": ["bonigallery", "bonipdf"], "kind": "paid", "count": 20000},
+    {"apps": ["bonidms", "bonigallery", "bonipdf"], "kind": "paid", "count": 20000}
+  ]
 }

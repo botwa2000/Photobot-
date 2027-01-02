@@ -1,57 +1,63 @@
 'use strict';
-// Activation keys from bonitool.com. A key carries its own signature, so it is checked here, offline: the app holds only
-// the public half (keys.json; the list allows a second one, should the first ever have to be replaced).
-// This file is the same in BoniDMS, BoniGallery and BoniPDF; the site makes the keys (src/keys.js in bonitool).
-// Format: <NAME>-<base32 of 8 bytes data + 64 bytes Ed25519 signature>. The name in front is only for people.
-// Data: version, kind, apps (one bit each), day of issue (two bytes), three random bytes.
+// Activation keys from bonitool.com: <NAME>-XXXX-XXXX-XXXX-XXXX, checked here, offline. keys.bin holds the fingerprints of
+// all keys the site can ever give out; a fingerprint can't be turned back into a key, and nobody can guess one (80 bits).
+// This file, keys.bin and the groups in keys.json are the same in BoniDMS, BoniGallery and BoniPDF. The site makes the keys
+// (src/keys.js in bonitool) and the list (scripts/key-lists.js there). The name in front is only for people.
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const config = require('./keys.json');
 
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-const DATA = 8;
-const TOTAL = DATA + 64;
-const CHARS = Math.ceil((TOTAL * 8) / 5);
+const { letters, print } = config;
+const CHARS = 16;
+const SHAPE = new RegExp(`^(BONI[A-Z]+)([${letters}]{${CHARS}})$`);
 
-function bytesOf(text) {
-  const out = Buffer.alloc(TOTAL);
-  let bits = 0;
-  let value = 0;
-  let n = 0;
-  for (const c of text) {
-    value = (value << 5) | LETTERS.indexOf(c);
-    bits += 5;
-    if (bits >= 8 && n < TOTAL) {
-      bits -= 8;
-      out[n++] = (value >> bits) & 255;
-    }
-    value &= (1 << bits) - 1;
-  }
-  return out;
-}
-
-/** The key without the spaces and line breaks that copying from an email can add, or null when it can't be one. */
+/** The key as it is written in the e-mail, whatever copying or typing did to it, or null when it can't be one. */
 function clean(text) {
   if (typeof text !== 'string' || text.length > 1000) return null;
-  const m = /^(BONI[A-Z]+)-([A-Z2-7]+)$/.exec(text.replace(/\s+/g, '').toUpperCase());
-  return m && m[2].length === CHARS ? m[0] : null;
+  const bare = text.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  // The code never has O, I or L, so these can only be a misread 0 or 1.
+  const m = SHAPE.exec(bare.slice(0, -CHARS) + bare.slice(-CHARS).replace(/O/g, '0').replace(/[IL]/g, '1'));
+  return m ? `${m[1]}-${m[2].match(/.{4}/g).join('-')}` : null;
+}
+
+const printOf = (code) => crypto.pbkdf2Sync(code, print.salt, print.rounds, print.bytes, 'sha256');
+
+let lists;
+/** One entry per group: { apps, kind, prints }, the fingerprints sorted and in a row. Read once, when first needed. */
+function all() {
+  if (lists) return lists;
+  const file = fs.readFileSync(path.join(__dirname, 'keys.bin'));
+  let at = 0;
+  lists = config.groups.map(({ apps, kind, count }) => ({ apps, kind, prints: file.subarray(at, (at += count * print.bytes)) }));
+  return lists;
+}
+
+function holds(prints, wanted) {
+  let low = 0;
+  let high = prints.length / print.bytes - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    const order = Buffer.compare(wanted, prints.subarray(mid * print.bytes, (mid + 1) * print.bytes));
+    if (!order) return true;
+    if (order < 0) high = mid - 1;
+    else low = mid + 1;
+  }
+  return false;
 }
 
 /**
  * What a key is worth in this app: { status, apps, kind }.
  * status: 'none' (nothing entered), 'ok', 'other' (genuine, but for another app), 'invalid'.
  */
-function check(text, { app, publicKeys, version, appBits, names, kinds } = config) {
+function check(text, groups = all(), app = config.app) {
   if (!text) return { status: 'none' };
   const key = clean(text);
   if (!key) return { status: 'invalid' };
-  const bytes = bytesOf(key.split('-')[1]);
-  const data = bytes.subarray(0, DATA);
-  const genuine = publicKeys.some((p) => crypto.verify(null, data, crypto.createPublicKey({ key: Buffer.from(p, 'base64'), format: 'der', type: 'spki' }), bytes.subarray(DATA)));
-  if (!genuine || data[0] !== version) return { status: 'invalid' };
-  const apps = Object.keys(appBits).filter((a) => data[2] & appBits[a]);
-  const kind = Object.keys(kinds).find((k) => kinds[k] === data[1]);
-  if (!kind) return { status: 'invalid' };
-  return { status: apps.includes(app) ? 'ok' : 'other', apps: apps.map((a) => names[a]), kind };
+  const wanted = printOf(key.split('-').slice(1).join(''));
+  const group = groups.find((g) => holds(g.prints, wanted));
+  if (!group) return { status: 'invalid' };
+  return { status: group.apps.includes(app) ? 'ok' : 'other', apps: group.apps.map((a) => config.names[a]), kind: group.kind };
 }
 
-module.exports = { check, clean };
+module.exports = { check, clean, all, printOf };

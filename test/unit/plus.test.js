@@ -28,7 +28,7 @@ test('who used the app before the limits is remembered for good', () => {
 });
 
 test('a key is taken from the app link only', () => {
-  const key = `BONITOOL-${'A'.repeat(116)}`;
+  const key = 'BONITOOL-ABCD-0123-EFGH-4567';
   assert.equal(plus.keyInLink(['app.exe', `${config.scheme}://key/${key}`]), key);
   assert.equal(plus.keyInLink(['app.exe', `${config.scheme}://key/${key.toLowerCase()}/`]), key);
   assert.equal(plus.keyInLink(['app.exe', key]), null);

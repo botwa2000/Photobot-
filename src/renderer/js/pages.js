@@ -251,7 +251,7 @@ export async function renderSettings(el) {
         <div><button class="btn-outline btn-sm" data-install-check>${icon('shield', 14)}Check now</button></div></div>
       <div class="info-card"><h2>Activation key</h2>
         <p id="key-state">${esc(keyText(key))}</p>
-        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIGALLERY-…"></label>
+        <label class="field" style="flex:0 0 auto">Paste the whole key from the e-mail<input id="key-text" maxlength="1000" spellcheck="false" autocomplete="off" placeholder="BONIGALLERY-XXXX-XXXX-XXXX-XXXX"></label>
         <p class="small danger-text" id="key-error" role="alert" hidden></p>
         <div><button class="btn-outline btn-sm" id="key-save">Save key</button>${plus.full ? '' : ' <button class="btn-outline btn-sm" id="plus-site">See BoniGallery Plus</button>'}</div>
         <p class="small">The key is checked on this PC. BoniGallery does not go online for it.</p></div>
