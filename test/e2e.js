@@ -6,6 +6,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { copyLibrary } = require('./library');
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots');
@@ -17,7 +18,7 @@ const LIB = path.join(TMP, 'library');
 const DATA = path.join(TMP, 'data');
 const SHOT_DIR = path.join(__dirname, '.tmp', 'shots');
 
-fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
+copyLibrary(LIB);
 if (SHOTS) fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 let step = 0;
@@ -107,8 +108,7 @@ async function check(name, fn) {
       await page.click('[data-group="year"]');
       await page.waitForSelector('.ycard');
       const years = await page.$$eval('.ycard b', (els) => els.map((e) => e.textContent));
-      // Pictures without a date of their own carry the day of the checkout, so a later year can come first.
-      assert.deepEqual(years.filter((y) => Number(y) <= 2026).slice(0, 3), ['2026', '2025', '2024']);
+      assert.deepEqual(years.slice(0, 3), ['2026', '2025', '2024']);
       await shot('03-years');
       await page.click('[data-group="day"]');
       await page.waitForFunction(() => [...document.querySelectorAll('.ghead h2')].some((h) => /24/.test(h.textContent)));

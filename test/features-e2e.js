@@ -5,6 +5,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { copyLibrary } = require('./library');
 
 const args = process.argv.slice(2);
 const SHOTS = args.includes('--shots');
@@ -15,7 +16,7 @@ const DATA = path.join(TMP, 'data');
 const OUT = path.join(TMP, 'compressed');
 const TRASH = path.join(TMP, 'trash');
 const SHOT_DIR = path.join(__dirname, '.tmp', 'shots');
-fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
+copyLibrary(LIB);
 // Optional face photos (not in the repo): FACES_DIR=/path/to/photos-with-faces
 const FACES = process.env.FACES_DIR;
 const nFaces = FACES ? fs.readdirSync(FACES).filter((f) => /\.jpe?g$/i.test(f)).length : 0;

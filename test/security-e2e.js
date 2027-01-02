@@ -5,6 +5,7 @@ const assert = require('assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { copyLibrary } = require('./library');
 const zlib = require('zlib');
 
 const args = process.argv.slice(2);
@@ -57,7 +58,7 @@ function png(width, height, idat) {
   return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', idat), chunk('IEND', Buffer.alloc(0))]);
 }
 
-fs.cpSync(path.join(__dirname, 'fixtures', 'library'), LIB, { recursive: true });
+copyLibrary(LIB);
 const hostile = path.join(LIB, 'hostile');
 fs.mkdirSync(hostile);
 const base = fs.readFileSync(path.join(LIB, '2026', 'Lisbon', 'IMG_0003.jpg'));
